@@ -91,9 +91,9 @@ export default function AdminStudioPage() {
         .from("previews")
         .getPublicUrl(previewPath);
 
-      // 2. Upload 4K original to private vault-4k bucket
+      // 2. Upload 4K original to private valut-4K bucket
       const { error: vaultErr } = await supabase.storage
-        .from("vault-4K")
+        .from("valut-4K")
         .upload(vaultPath, vaultFile, { upsert: false });
 
       if (vaultErr) throw new Error(`4K vault upload failed: ${vaultErr.message}`);
