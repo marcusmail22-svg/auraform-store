@@ -93,7 +93,7 @@ export default function AdminStudioPage() {
 
       // 2. Upload 4K original to private vault-4k bucket
       const { error: vaultErr } = await supabase.storage
-        .from("vault-4k")
+        .from("vault-4K")
         .upload(vaultPath, vaultFile, { upsert: false });
 
       if (vaultErr) throw new Error(`4K vault upload failed: ${vaultErr.message}`);
