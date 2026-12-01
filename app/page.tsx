@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -105,11 +106,12 @@ export default function HomePage() {
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-zinc-900 bg-[#09090B]/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="h-2 w-2 rounded-full bg-white" />
-            <span className="tracking-[0.28em] text-sm font-semibold uppercase text-white">
-              AURAFORM
-            </span>
+          <div className="flex items-center">
+            <img
+              src="/Polish_20261130_184435768.jpg"
+              alt="AURAFORM"
+              className="h-10 w-auto object-contain"
+            />
           </div>
 
           <div className="flex items-center gap-3">
@@ -298,5 +300,5 @@ export default function HomePage() {
       </footer>
     </div>
   );
-}
-  
+      }
+                           
