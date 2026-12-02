@@ -9,6 +9,9 @@ import {
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
+  Image as ImageIcon,
+  Smartphone,
+  Lock,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -19,12 +22,9 @@ const CATEGORIES = [
   "Abstract",
 ];
 
-const inputClass =
-  "w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-zinc-600";
-
-export default function AdminStudioPage() {
-  const [user, setUser] = useState<{ email?: string } | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
+export default function AdminPage() {
+  const [authorized, setAuthorized] = useState(false);
+  const [checking, setChecking] = useState(true);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -32,143 +32,177 @@ export default function AdminStudioPage() {
   const [category, setCategory] = useState("Obsidian");
   const [resolution, setResolution] = useState("3840x2160 / 4K UHD");
   const [color, setColor] = useState("");
-  const [device, setDevice] = useState("");
+  const [device, setDevice] = useState("iPhone");
   const [seoTags, setSeoTags] = useState("");
   const [isFree, setIsFree] = useState(false);
 
   const [previewFile, setPreviewFile] = useState<File | null>(null);
+  const [lockscreenFile, setLockscreenFile] = useState<File | null>(null);
+  const [mockupFile, setMockupFile] = useState<File | null>(null);
   const [vaultFile, setVaultFile] = useState<File | null>(null);
+
   const [fileKey, setFileKey] = useState(0);
   const [uploading, setUploading] = useState(false);
-
-  const [statusMessage, setStatusMessage] = useState<{
+  const [status, setStatus] = useState<{
     type: "success" | "error";
-    text: string;
+    message: string;
   } | null>(null);
 
   useEffect(() => {
-    supabase.auth.getSession()
-      .then(({ data }) => {
-        setUser(data.session?.user ?? null);
-        setCheckingAuth(false);
-      })
-      .catch(() => {
-        setUser(null);
-        setCheckingAuth(false);
-      });
+    const checkAdmin = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setUser(session?.user ?? null);
+      if (session?.user?.email === ADMIN_EMAIL) {
+        setAuthorized(true);
       }
-    );
 
-    return () => listener.subscription.unsubscribe();
+      setChecking(false);
+    };
+
+    checkAdmin();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthorized(session?.user?.email === ADMIN_EMAIL);
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
-  function generateSlug(text: string) {
-    return text
+  const generateSlug = (value: string) => {
+    return value
       .toLowerCase()
       .trim()
+      .replace(/ə/g, "e")
+      .replace(/ı/g, "i")
+      .replace(/ö/g, "o")
+      .replace(/ü/g, "u")
+      .replace(/ğ/g, "g")
+      .replace(/ş/g, "s")
+      .replace(/ç/g, "c")
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "");
-  }
+      .replace(/^-|-$/g, "");
+  };
 
-  function fileExtension(file: File, fallback: string) {
-    const ext = file.name.split(".").pop()?.toLowerCase() || fallback;
-    return /^[a-z0-9]{1,10}$/.test(ext) ? ext : fallback;
-  }
+  const fileExtension = (file: File) => {
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    return extension && /^[a-z0-9]+$/.test(extension)
+      ? extension
+      : "jpg";
+  };
 
-  async function handlePublish(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  const handlePublish = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setStatus(null);
 
-    if (uploading) return;
-    setStatusMessage(null);
-
-    if (!user || user.email !== ADMIN_EMAIL) {
-      setStatusMessage({
+    if (!previewFile || !lockscreenFile || !mockupFile || !vaultFile) {
+      setStatus({
         type: "error",
-        text: "Unauthorized: Admin sign-in required.",
+        message: "Bütün 4 faylı seçməlisən.",
       });
       return;
     }
 
-    if (!previewFile || !vaultFile) {
-      setStatusMessage({
+    if (!title.trim() || !color.trim() || !device.trim() || !resolution.trim()) {
+      setStatus({
         type: "error",
-        text: "Please select both files.",
+        message: "Başlıq, rəng, cihaz və çözünürlük xanalarını doldur.",
+      });
+      return;
+    }
+
+    const numericPrice = Number(price);
+
+    if (!isFree && (!Number.isFinite(numericPrice) || numericPrice < 0)) {
+      setStatus({
+        type: "error",
+        message: "Qiymət düzgün daxil edilməyib.",
       });
       return;
     }
 
     const cleanTitle = title.trim();
+    const cleanSlug = generateSlug(cleanTitle);
     const cleanColor = color.trim();
     const cleanDevice = device.trim();
     const cleanResolution = resolution.trim();
-    const numericPrice = Number(price);
-
-    if (!cleanTitle || !cleanColor || !cleanDevice || !cleanResolution) {
-      setStatusMessage({
-        type: "error",
-        text: "Title, color, device and resolution are required.",
-      });
-      return;
-    }
-
-    if (!isFree && (!Number.isFinite(numericPrice) || numericPrice < 0)) {
-      setStatusMessage({
-        type: "error",
-        text: "Please enter a valid price.",
-      });
-      return;
-    }
-
-    const timestamp = Date.now();
-    const cleanSlug = generateSlug(cleanTitle) || `edition-${timestamp}`;
-
-    const previewPath =
-      `${cleanSlug}-${timestamp}.${fileExtension(previewFile, "jpg")}`;
-
-    const vaultPath =
-      `${cleanSlug}-${timestamp}.${fileExtension(vaultFile, "png")}`;
-
     const tags = seoTags
       .split(",")
       .map((tag) => tag.trim())
       .filter(Boolean);
 
-    let previewUploaded = false;
-    let vaultUploaded = false;
-    let databaseSaved = false;
+    if (!cleanSlug) {
+      setStatus({
+        type: "error",
+        message: "Məhsul başlığından düzgün URL yaratmaq mümkün olmadı.",
+      });
+      return;
+    }
 
     setUploading(true);
 
+    const timestamp = Date.now();
+
+    const previewPath = `${cleanSlug}-preview-${timestamp}.${fileExtension(previewFile)}`;
+    const lockscreenPath = `${cleanSlug}-lockscreen-${timestamp}.${fileExtension(lockscreenFile)}`;
+    const mockupPath = `${cleanSlug}-mockup-${timestamp}.${fileExtension(mockupFile)}`;
+    const vaultPath = `${cleanSlug}-${timestamp}.${fileExtension(vaultFile)}`;
+
+    let previewUploaded = false;
+    let lockscreenUploaded = false;
+    let mockupUploaded = false;
+    let vaultUploaded = false;
+
     try {
-      const { error: previewErr } = await supabase.storage
+      // 1. Main preview — public previews bucket
+      const { error: previewError } = await supabase.storage
         .from("previews")
         .upload(previewPath, previewFile, { upsert: false });
 
-      if (previewErr) {
-        throw new Error(`Preview upload failed: ${previewErr.message}`);
-      }
-
+      if (previewError) throw previewError;
       previewUploaded = true;
 
-      const { data: publicUrlData } = supabase.storage
+      const { data: previewUrlData } = supabase.storage
         .from("previews")
         .getPublicUrl(previewPath);
 
-      const { error: vaultErr } = await supabase.storage
+      // 2. Lock Screen preview — public previews bucket
+      const { error: lockscreenError } = await supabase.storage
+        .from("previews")
+        .upload(lockscreenPath, lockscreenFile, { upsert: false });
+
+      if (lockscreenError) throw lockscreenError;
+      lockscreenUploaded = true;
+
+      const { data: lockscreenUrlData } = supabase.storage
+        .from("previews")
+        .getPublicUrl(lockscreenPath);
+
+      // 3. iPhone mockup preview — public previews bucket
+      const { error: mockupError } = await supabase.storage
+        .from("previews")
+        .upload(mockupPath, mockupFile, { upsert: false });
+
+      if (mockupError) throw mockupError;
+      mockupUploaded = true;
+
+      const { data: mockupUrlData } = supabase.storage
+        .from("previews")
+        .getPublicUrl(mockupPath);
+
+      // 4. Original downloadable file — existing private bucket
+      const { error: vaultError } = await supabase.storage
         .from("valut-4K")
         .upload(vaultPath, vaultFile, { upsert: false });
 
-      if (vaultErr) {
-        throw new Error(`4K vault upload failed: ${vaultErr.message}`);
-      }
-
+      if (vaultError) throw vaultError;
       vaultUploaded = true;
 
-      const { error: dbErr } = await supabase
+      // 5. Save product information in Supabase
+      const { error: insertError } = await supabase
         .from("collections")
         .insert({
           title: cleanTitle,
@@ -181,289 +215,378 @@ export default function AdminStudioPage() {
           device: cleanDevice,
           seo_tags: tags,
           resolution: cleanResolution,
-          preview_url: publicUrlData.publicUrl,
+          preview_url: previewUrlData.publicUrl,
+          lockscreen_preview_url: lockscreenUrlData.publicUrl,
+          mockup_preview_url: mockupUrlData.publicUrl,
           vault_path: vaultPath,
           is_free: isFree,
         });
 
-      if (dbErr) {
-        throw new Error(`Database insert failed: ${dbErr.message}`);
-      }
+      if (insertError) throw insertError;
 
-      databaseSaved = true;
-
-      setStatusMessage({
+      setStatus({
         type: "success",
-        text: `"${cleanTitle}" published to AURAFORM.`,
+        message: "Məhsul uğurla yayımlandı!",
       });
 
       setTitle("");
       setDescription("");
+      setPrice("4.99");
+      setCategory("Obsidian");
+      setResolution("3840x2160 / 4K UHD");
       setColor("");
-      setDevice("");
+      setDevice("iPhone");
       setSeoTags("");
+      setIsFree(false);
+
       setPreviewFile(null);
+      setLockscreenFile(null);
+      setMockupFile(null);
       setVaultFile(null);
-      setFileKey((key) => key + 1);
-    } catch (err: unknown) {
-      let cleanupWarning = "";
+      setFileKey((current) => current + 1);
+    } catch (error: unknown) {
+      console.error("Publish error:", error);
 
-      if (!databaseSaved) {
-        if (previewUploaded) {
-          const { error } = await supabase.storage
-            .from("previews")
-            .remove([previewPath]);
+      // Remove uploaded files if publishing fails.
+      const cleanupTasks: Promise<unknown>[] = [];
 
-          if (error) cleanupWarning += " Preview cleanup failed.";
-        }
-
-        if (vaultUploaded) {
-          const { error } = await supabase.storage
-            .from("valut-4K")
-            .remove([vaultPath]);
-
-          if (error) cleanupWarning += " Vault cleanup failed.";
-        }
+      if (previewUploaded) {
+        cleanupTasks.push(
+          supabase.storage.from("previews").remove([previewPath])
+        );
       }
 
-      setStatusMessage({
+      if (lockscreenUploaded) {
+        cleanupTasks.push(
+          supabase.storage.from("previews").remove([lockscreenPath])
+        );
+      }
+
+      if (mockupUploaded) {
+        cleanupTasks.push(
+          supabase.storage.from("previews").remove([mockupPath])
+        );
+      }
+
+      if (vaultUploaded) {
+        cleanupTasks.push(
+          supabase.storage.from("valut-4K").remove([vaultPath])
+        );
+      }
+
+      await Promise.allSettled(cleanupTasks);
+
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Məhsul yayımlanarkən xəta baş verdi.";
+
+      setStatus({
         type: "error",
-        text:
-          (err instanceof Error ? err.message : "Unexpected error occurred.") +
-          cleanupWarning,
+        message,
       });
     } finally {
       setUploading(false);
     }
-  }
+  };
 
-  if (checkingAuth) {
+  if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-xs text-zinc-500">
-        Verifying session...
-      </div>
+      <main className="min-h-screen bg-[#4D1821] flex items-center justify-center text-white">
+        Yoxlanılır...
+      </main>
     );
   }
 
-  if (!user || user.email !== ADMIN_EMAIL) {
+  if (!authorized) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
-        <p className="text-sm text-zinc-300 mb-4">
-          Admin access required. Please sign in with the authorized studio email.
+      <main className="min-h-screen bg-[#4D1821] flex flex-col items-center justify-center text-white px-6">
+        <Lock size={32} className="mb-4 opacity-70" />
+        <h1 className="text-2xl font-semibold mb-2">Giriş məhdudlaşdırılıb</h1>
+        <p className="text-white/60 text-sm mb-6">
+          Bu səhifəyə yalnız administrator daxil ola bilər.
         </p>
-        <Link
-          href="/"
-          className="px-4 py-2 rounded-full bg-white text-black text-xs font-semibold"
-        >
-          Return to Store
+        <Link href="/" className="text-sm underline underline-offset-4">
+          Ana səhifəyə qayıt
         </Link>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen max-w-2xl mx-auto px-5 py-10">
-      <div className="flex items-center justify-between mb-8">
+    <main className="min-h-screen bg-[#4D1821] text-white px-5 py-10">
+      <div className="max-w-3xl mx-auto">
         <Link
           href="/"
-          className="flex items-center gap-2 text-xs text-zinc-400 hover:text-white transition"
+          className="inline-flex items-center gap-2 text-sm text-white/60 hover:text-white mb-10 transition"
         >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Storefront
+          <ArrowLeft size={16} />
+          Ana səhifə
         </Link>
-        <span className="text-[11px] uppercase tracking-[0.25em] text-zinc-500">
-          AURAFORM STUDIO
-        </span>
-      </div>
 
-      <h1 className="text-2xl font-light text-white mb-1">
-        Publish 4K Edition
-      </h1>
-      <p className="text-xs text-zinc-400 mb-8">
-        Upload public preview and private 4K master to Supabase storage.
-      </p>
-
-      {statusMessage && (
-        <div className={`mb-6 p-4 rounded-xl border text-xs flex items-start gap-2.5 ${
-          statusMessage.type === "success"
-            ? "bg-emerald-950/40 border-emerald-800/60 text-emerald-300"
-            : "bg-red-950/40 border-red-800/60 text-red-300"
-        }`}>
-          {statusMessage.type === "success"
-            ? <CheckCircle2 className="w-4 h-4 shrink-0" />
-            : <AlertCircle className="w-4 h-4 shrink-0" />}
-          <span>{statusMessage.text}</span>
-        </div>
-      )}
-
-      <form
-        onSubmit={handlePublish}
-        className="space-y-5 bg-[#121216] border border-zinc-800/80 p-6 rounded-2xl"
-      >
-        <div>
-          <label className="block text-xs text-zinc-400 mb-1.5">
-            Edition Title
-          </label>
-          <input
-            required
-            type="text"
-            placeholder="Monolith No. 04"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className={inputClass}
-          />
+        <div className="mb-10">
+          <p className="text-xs tracking-[0.3em] uppercase text-white/40 mb-3">
+            AURAFORM / ADMINISTRATION
+          </p>
+          <h1 className="text-3xl md:text-4xl font-light">
+            Yeni məhsul əlavə et
+          </h1>
+          <p className="text-white/55 text-sm mt-3">
+            Məhsul məlumatlarını və bütün görüntüləri buradan idarə et.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1.5">
-              Category / Style
+        <form onSubmit={handlePublish} className="space-y-8">
+          <section className="space-y-5">
+            <h2 className="text-lg font-medium border-b border-white/15 pb-3">
+              Məhsul məlumatları
+            </h2>
+
+            <div>
+              <label className="block text-sm text-white/70 mb-2">
+                Məhsulun adı
+              </label>
+              <input
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Obsidian No. 01"
+                className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none focus:border-white/50"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-white/70 mb-2">
+                Təsvir
+              </label>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={4}
+                placeholder="Məhsul haqqında qısa məlumat..."
+                className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none focus:border-white/50 resize-y"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div>
+                <label className="block text-sm text-white/70 mb-2">
+                  Kateqoriya
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full bg-[#351017] border border-white/15 rounded-xl px-4 py-3 outline-none"
+                >
+                  {CATEGORIES.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm text-white/70 mb-2">
+                  Qiymət (USD)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  disabled={isFree}
+                  className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none disabled:opacity-40"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-3 text-sm text-white/70 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isFree}
+                onChange={(e) => setIsFree(e.target.checked)}
+                className="accent-white"
+              />
+              Bu məhsul pulsuzdur
             </label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className={inputClass}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div>
+                <label className="block text-sm text-white/70 mb-2">
+                  Rəng
+                </label>
+                <input
+                  required
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
+                  placeholder="Black / Charcoal"
+                  className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-white/70 mb-2">
+                  Cihaz
+                </label>
+                <input
+                  required
+                  value={device}
+                  onChange={(e) => setDevice(e.target.value)}
+                  placeholder="iPhone"
+                  className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm text-white/70 mb-2">
+                Çözünürlük
+              </label>
+              <input
+                required
+                value={resolution}
+                onChange={(e) => setResolution(e.target.value)}
+                placeholder="3840x2160 / 4K UHD"
+                className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-white/70 mb-2">
+                SEO açar sözləri
+              </label>
+              <input
+                value={seoTags}
+                onChange={(e) => setSeoTags(e.target.value)}
+                placeholder="dark, minimal, iphone, abstract"
+                className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none"
+              />
+              <p className="text-xs text-white/35 mt-2">
+                Açar sözləri vergüllə ayır.
+              </p>
+            </div>
+          </section>
+
+          <section className="space-y-5">
+            <h2 className="text-lg font-medium border-b border-white/15 pb-3">
+              Məhsul görüntüləri
+            </h2>
+
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <div className="flex items-center gap-3 mb-2">
+                <ImageIcon size={18} className="text-white/70" />
+                <p className="font-medium text-sm">1. Main Preview</p>
+              </div>
+              <p className="text-xs text-white/45 mb-4">
+                Təmiz, çərçivəsiz divar kağızı görüntüsü. Ana səhifədə məhsul kartında görünəcək.
+              </p>
+              <input
+                key={`main-${fileKey}`}
+                required
+                type="file"
+                accept="image/*"
+                onChange={(e) => setPreviewFile(e.target.files?.[0] || null)}
+                className="block w-full text-sm text-white/60 file:mr-4 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2 file:text-black"
+              />
+              {previewFile && (
+                <p className="text-xs text-green-300 mt-2">{previewFile.name}</p>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <div className="flex items-center gap-3 mb-2">
+                <Lock size={18} className="text-white/70" />
+                <p className="font-medium text-sm">2. Lock Screen Preview</p>
+              </div>
+              <p className="text-xs text-white/45 mb-4">
+                Saat və tarix görünən telefon kilid ekranı görüntüsü.
+              </p>
+              <input
+                key={`lock-${fileKey}`}
+                required
+                type="file"
+                accept="image/*"
+                onChange={(e) => setLockscreenFile(e.target.files?.[0] || null)}
+                className="block w-full text-sm text-white/60 file:mr-4 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2 file:text-black"
+              />
+              {lockscreenFile && (
+                <p className="text-xs text-green-300 mt-2">{lockscreenFile.name}</p>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <div className="flex items-center gap-3 mb-2">
+                <Smartphone size={18} className="text-white/70" />
+                <p className="font-medium text-sm">3. iPhone Mockup Preview</p>
+              </div>
+              <p className="text-xs text-white/45 mb-4">
+                Divar kağızının iPhone cihazı üzərində realistik təqdimatı.
+              </p>
+              <input
+                key={`mockup-${fileKey}`}
+                required
+                type="file"
+                accept="image/*"
+                onChange={(e) => setMockupFile(e.target.files?.[0] || null)}
+                className="block w-full text-sm text-white/60 file:mr-4 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2 file:text-black"
+              />
+              {mockupFile && (
+                <p className="text-xs text-green-300 mt-2">{mockupFile.name}</p>
+              )}
+            </div>
+          </section>
+
+          <section className="space-y-5">
+            <h2 className="text-lg font-medium border-b border-white/15 pb-3">
+              Orijinal fayl
+            </h2>
+
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <div className="flex items-center gap-3 mb-2">
+                <Upload size={18} className="text-white/70" />
+                <p className="font-medium text-sm">4. 4K Master File</p>
+              </div>
+              <p className="text-xs text-white/45 mb-4">
+                Müştərinin satın aldıqdan sonra əldə edəcəyi orijinal yüksək keyfiyyətli fayl.
+              </p>
+              <input
+                key={`vault-${fileKey}`}
+                required
+                type="file"
+                accept="image/*"
+                onChange={(e) => setVaultFile(e.target.files?.[0] || null)}
+                className="block w-full text-sm text-white/60 file:mr-4 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2 file:text-black"
+              />
+              {vaultFile && (
+                <p className="text-xs text-green-300 mt-2">{vaultFile.name}</p>
+              )}
+            </div>
+          </section>
+
+          {status && (
+            <div
+              className={`flex items-start gap-3 rounded-xl p-4 text-sm ${
+                status.type === "success"
+                  ? "bg-green-500/10 text-green-300 border border-green-500/20"
+                  : "bg-red-500/10 text-red-300 border border-red-500/20"
+              }`}
             >
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-          </div>
+              {status.type === "success" ? (
+                <CheckCircle2 size={18} className="shrink-0" />
+              ) : (
+                <AlertCircle size={18} className="shrink-0" />
+              )}
+              <span>{status.message}</span>
+            </div>
+          )}
 
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1.5">
-              Resolution
-            </label>
-            <input
-              required
-              value={resolution}
-              onChange={(e) => setResolution(e.target.value)}
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1.5">
-              Color
-            </label>
-            <input
-              required
-              placeholder="Black, Blue, Grey"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1.5">
-              Device
-            </label>
-            <input
-              required
-              placeholder="Desktop, Mobile"
-              value={device}
-              onChange={(e) => setDevice(e.target.value)}
-              className={inputClass}
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs text-zinc-400 mb-1.5">
-            SEO Tags (comma separated)
-          </label>
-          <input
-            placeholder="4K, dark, architecture"
-            value={seoTags}
-            onChange={(e) => setSeoTags(e.target.value)}
-            className={inputClass}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1.5">
-              Price (USD)
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              required={!isFree}
-              disabled={isFree}
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              className={`${inputClass} disabled:opacity-40`}
-            />
-          </div>
-
-          <label className="flex items-center gap-2.5 text-xs text-zinc-300 pt-5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={isFree}
-              onChange={(e) => setIsFree(e.target.checked)}
-              className="rounded border-zinc-700 bg-zinc-900"
-            />
-            Free / Sample Edition
-          </label>
-        </div>
-
-        <div>
-          <label className="block text-xs text-zinc-400 mb-1.5">
-            Description
-          </label>
-          <textarea
-            rows={2}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className={inputClass}
-          />
-        </div>
-
-        <div key={fileKey} className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-          <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800">
-            <label className="block text-xs font-medium text-zinc-200 mb-1">
-              1. Preview Image (Public)
-            </label>
-            <p className="text-[11px] text-zinc-500 mb-2.5">
-              Shown in store grid
-            </p>
-            <input
-              type="file"
-              accept="image/*"
-              required
-              onChange={(e) => setPreviewFile(e.target.files?.[0] || null)}
-              className="text-xs text-zinc-400 w-full"
-            />
-          </div>
-
-          <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800">
-            <label className="block text-xs font-medium text-zinc-200 mb-1">
-              2. 4K Master File (Private Vault)
-            </label>
-            <p className="text-[11px] text-zinc-500 mb-2.5">
-              Full resolution image or .zip
-            </p>
-            <input
-              type="file"
-              required
-              onChange={(e) => setVaultFile(e.target.files?.[0] || null)}
-              className="text-xs text-zinc-400 w-full"
-            />
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={uploading}
-          className="w-full py-3 rounded-full bg-white text-black text-xs font-semibold tracking-wide flex items-center justify-center gap-2 hover:bg-zinc-200 disabled:opacity-50 transition"
-        >
-          <Upload className="w-4 h-4" />
-          {uploading ? "Uploading to Vault..." : "Publish Edition"}
-        </button>
-      </form>
-    </div>
-  );
-    }
-            
+          <button
+            type="submit"
+            disabled={uploading}
+            className="w-full rounded-xl bg-white text-[#4D1821] font-medium py-4 hover:bg-white/90 transition disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {uploading ? "Yüklənir və yayımlanır..." : "Məhsulu yayımla"}
+          </button>
+   
