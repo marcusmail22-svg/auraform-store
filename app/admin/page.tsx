@@ -582,11 +582,15 @@ export default function AdminPage() {
             </div>
           )}
 
-          <button
+                    <button
             type="submit"
             disabled={uploading}
             className="w-full rounded-xl bg-white text-[#4D1821] font-medium py-4 hover:bg-white/90 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {uploading ? "Yüklənir və yayımlanır..." : "Məhsulu yayımla"}
           </button>
-   
+        </form>
+      </div>
+    </main>
+  );
+}
