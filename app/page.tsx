@@ -544,4 +544,4 @@ export default function HomePage() {
           />
 
           <p className="text-[10px] text-[#C9A6AC] tracking-wide text-center">
-            © {new Date().getFullYear(
+            © {new Date().getFullYear()}
