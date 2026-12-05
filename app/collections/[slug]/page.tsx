@@ -12,6 +12,8 @@ import {
   Loader2,
   Mail,
   CheckCircle2,
+  Flashlight,
+  Camera,
 } from "lucide-react";
 
 type Collection = {
@@ -155,6 +157,7 @@ export default function ProductPage() {
       <main className="status-page">
         <Loader2 className="spin" size={30} />
         <p>Məhsul yüklənir...</p>
+
         <style jsx>{`
           .status-page {
             min-height: 100vh;
@@ -166,8 +169,16 @@ export default function ProductPage() {
             color: #f5e9e7;
             gap: 14px;
           }
-          .spin { animation: spin 1s linear infinite; }
-          @keyframes spin { to { transform: rotate(360deg); } }
+
+          .spin {
+            animation: spin 1s linear infinite;
+          }
+
+          @keyframes spin {
+            to {
+              transform: rotate(360deg);
+            }
+          }
         `}</style>
       </main>
     );
@@ -179,6 +190,7 @@ export default function ProductPage() {
         <h1>Product not found</h1>
         <p>Bu məhsul mövcud deyil və ya silinib.</p>
         <Link href="/">Ana səhifəyə qayıt</Link>
+
         <style jsx>{`
           .status-page {
             min-height: 100vh;
@@ -192,7 +204,10 @@ export default function ProductPage() {
             text-align: center;
             padding: 24px;
           }
-          a { color: #e6b8a7; }
+
+          a {
+            color: #e6b8a7;
+          }
         `}</style>
       </main>
     );
@@ -205,13 +220,16 @@ export default function ProductPage() {
           <ArrowLeft size={17} />
           Back to collection
         </Link>
+
         <span className="brand">AURAFORM</span>
         <span className="edition">VISUAL EDITIONS</span>
       </header>
 
       <section className="product-layout">
         <div className="visual-column">
-          <div className="section-label">01 — MAIN PREVIEW</div>
+          <div className="section-label">
+            01 — MAIN PREVIEW
+          </div>
 
           <div className="main-preview">
             {product.preview_url ? (
@@ -220,7 +238,9 @@ export default function ProductPage() {
                 alt={product.title}
               />
             ) : (
-              <div className="no-preview">Preview unavailable</div>
+              <div className="no-preview">
+                Preview unavailable
+              </div>
             )}
           </div>
 
@@ -229,31 +249,101 @@ export default function ProductPage() {
           </div>
 
           <div className="mockup-area">
-            <div className="phone">
-              <div className="phone-screen">
-                {product.preview_url && (
-                  <img
-                    src={product.preview_url}
-                    alt="iPhone lock screen preview"
-                    className="wallpaper"
-                  />
-                )}
+            <div className="device-stage">
+              {/* Arxa plandakı sol telefon */}
+              <div className="side-phone side-phone-left">
+                <div className="side-phone-frame">
+                  <div className="side-phone-screen">
+                    {product.preview_url && (
+                      <img
+                        src={product.preview_url}
+                        alt=""
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
 
-                <div className="screen-shade" />
+              {/* Arxa plandakı sağ telefon */}
+              <div className="side-phone side-phone-right">
+                <div className="side-phone-frame">
+                  <div className="side-phone-screen">
+                    {product.preview_url && (
+                      <img
+                        src={product.preview_url}
+                        alt=""
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
 
-                <div className="dynamic-island" />
-
-                <div className="lock-content">
-                  <div className="lock-date">Sat 11 Nov</div>
-                  <div className="lock-time">09:11</div>
+              {/* Əsas iPhone */}
+              <div className="phone">
+                <div className="phone-buttons">
+                  <span className="action-button" />
+                  <span className="volume-up" />
+                  <span className="volume-down" />
+                  <span className="power-button" />
                 </div>
 
-                <div className="lock-bottom">
-                  <div className="lock-shortcut">●</div>
-                  <div className="lock-shortcut">◉</div>
-                </div>
+                <div className="phone-frame">
+                  <div className="phone-bezel">
+                    <div className="phone-screen">
+                      {product.preview_url && (
+                        <img
+                          src={product.preview_url}
+                          alt="iPhone lock screen preview"
+                          className="wallpaper"
+                        />
+                      )}
 
-                <div className="home-indicator" />
+                      <div className="screen-shade" />
+
+                      <div className="status-bar">
+                        <span>9:41</span>
+                        <div className="status-icons">
+                          <span className="signal">
+                            <i />
+                            <i />
+                            <i />
+                            <i />
+                          </span>
+                          <span className="wifi">⌁</span>
+                          <span className="battery">
+                            <i />
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="dynamic-island">
+                        <span />
+                      </div>
+
+                      <div className="lock-content">
+                        <div className="lock-date">
+                          Sat 11 Nov
+                        </div>
+
+                        <div className="lock-time">
+                          09:11
+                        </div>
+                      </div>
+
+                      <div className="lock-bottom">
+                        <div className="lock-shortcut">
+                          <Flashlight size={19} strokeWidth={2.1} />
+                        </div>
+
+                        <div className="lock-shortcut">
+                          <Camera size={19} strokeWidth={2.1} />
+                        </div>
+                      </div>
+
+                      <div className="home-indicator" />
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -287,6 +377,7 @@ export default function ProductPage() {
           <div className="line" />
 
           <h3>About this edition</h3>
+
           <p className="description">
             {product.description ||
               "A carefully selected visual edition from AURAFORM."}
@@ -297,16 +388,19 @@ export default function ProductPage() {
               <span>FORMAT</span>
               <strong>4K UHD</strong>
             </div>
+
             <div>
               <span>EDITION</span>
               <strong>Digital Download</strong>
             </div>
+
             {product.device && (
               <div>
                 <span>DEVICE</span>
                 <strong>{product.device}</strong>
               </div>
             )}
+
             {product.color && (
               <div>
                 <span>COLOR</span>
@@ -326,11 +420,15 @@ export default function ProductPage() {
               ) : (
                 <Download size={18} />
               )}
-              {downloading ? "Preparing..." : "Download 4K Edition"}
+
+              {downloading
+                ? "Preparing..."
+                : "Download 4K Edition"}
             </button>
           ) : (
             <div className="locked-panel">
               <Lock size={18} />
+
               <div>
                 <strong>Vault Access</strong>
                 <p>Purchase system coming soon.</p>
@@ -344,6 +442,7 @@ export default function ProductPage() {
                 <Mail size={17} />
                 <strong>Vault Access</strong>
               </div>
+
               <p>
                 Sign in with your email to access available
                 downloads.
@@ -393,6 +492,7 @@ export default function ProductPage() {
           background: #4d1821;
           color: #f4e9e5;
           padding: 0 6%;
+          overflow: hidden;
         }
 
         .header {
@@ -433,7 +533,8 @@ export default function ProductPage() {
           align-items: start;
         }
 
-        .section-label, .eyebrow {
+        .section-label,
+        .eyebrow {
           font-size: 10px;
           letter-spacing: 2px;
           color: #d1aaa3;
@@ -462,331 +563,229 @@ export default function ProductPage() {
           color: #c9aaa5;
         }
 
-        .mockup-label { margin-top: 55px; }
+        .mockup-label {
+          margin-top: 55px;
+        }
 
+        /* Mockup səhnəsi */
         .mockup-area {
-          min-height: 520px;
+          min-height: 650px;
           display: flex;
           justify-content: center;
           align-items: center;
           background:
-            radial-gradient(ellipse, rgba(125,72,78,.28), transparent 68%);
-          padding: 30px 10px;
+            radial-gradient(
+              ellipse at center,
+              rgba(150, 91, 98, .32),
+              rgba(77, 24, 33, 0) 70%
+            );
+          padding: 35px 0;
+          overflow: hidden;
         }
 
+        .device-stage {
+          position: relative;
+          width: 100%;
+          max-width: 570px;
+          height: 570px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          perspective: 1200px;
+        }
+
+        /* Əsas telefon */
         .phone {
+          position: relative;
+          z-index: 3;
           width: 260px;
-          aspect-ratio: 9 / 19.5;
-          padding: 8px;
-          border-radius: 43px;
-          background: linear-gradient(135deg, #777, #171717 35%, #555 70%, #111);
-          box-shadow: 0 25px 70px rgba(0,0,0,.5);
-          border: 1px solid #888;
+          height: 535px;
+          flex-shrink: 0;
+          filter: drop-shadow(0 28px 35px rgba(0,0,0,.48));
+        }
+
+        .phone-frame {
+          position: absolute;
+          inset: 0;
+          padding: 5px;
+          border-radius: 47px;
+          background:
+            linear-gradient(
+              125deg,
+              #f0eee9 0%,
+              #77746f 8%,
+              #252525 17%,
+              #b8b5ad 48%,
+              #56534f 72%,
+              #e5e1d9 92%,
+              #77736d 100%
+            );
+          border: 1px solid rgba(255,255,255,.5);
+          box-shadow:
+            inset 0 0 0 1px rgba(0,0,0,.65),
+            inset 1px 0 2px rgba(255,255,255,.5),
+            0 0 0 1px rgba(0,0,0,.4);
+        }
+
+        .phone-bezel {
+          position: relative;
+          width: 100%;
+          height: 100%;
+          padding: 4px;
+          border-radius: 42px;
+          background: #080808;
+          box-shadow:
+            inset 0 0 0 1px #303030,
+            inset 0 0 8px rgba(0,0,0,.9);
         }
 
         .phone-screen {
+          position: relative;
           width: 100%;
           height: 100%;
-          position: relative;
           overflow: hidden;
-          border-radius: 36px;
+          border-radius: 38px;
           background: #171717;
+          isolation: isolate;
         }
 
+        /* Telefonun yan düymələri */
+        .phone-buttons span {
+          position: absolute;
+          z-index: 4;
+          display: block;
+          background: linear-gradient(
+            90deg,
+            #55514c,
+            #c8c4bc,
+            #68645e
+          );
+          border: 1px solid rgba(0,0,0,.65);
+        }
+
+        .action-button {
+          left: -3px;
+          top: 93px;
+          width: 3px;
+          height: 25px;
+          border-radius: 3px 0 0 3px;
+        }
+
+        .volume-up {
+          left: -3px;
+          top: 145px;
+          width: 3px;
+          height: 43px;
+          border-radius: 3px 0 0 3px;
+        }
+
+        .volume-down {
+          left: -3px;
+          top: 198px;
+          width: 3px;
+          height: 43px;
+          border-radius: 3px 0 0 3px;
+        }
+
+        .power-button {
+          right: -3px;
+          top: 160px;
+          width: 3px;
+          height: 65px;
+          border-radius: 0 3px 3px 0;
+        }
+
+        /* Divar kağızı */
         .wallpaper {
           position: absolute;
           inset: 0;
           width: 100%;
           height: 100%;
-          object-fit: cover;
+          object-fit: contain;
+          background: #111;
+          display: block;
+          z-index: 0;
         }
 
         .screen-shade {
           position: absolute;
           inset: 0;
+          z-index: 1;
+          pointer-events: none;
           background: linear-gradient(
             180deg,
-            rgba(0,0,0,.28),
-            transparent 35%,
-            transparent 65%,
-            rgba(0,0,0,.28)
+            rgba(0,0,0,.2) 0%,
+            transparent 27%,
+            transparent 68%,
+            rgba(0,0,0,.2) 100%
           );
         }
 
-        .dynamic-island {
+        /* Status bar */
+        .status-bar {
           position: absolute;
-          top: 12px;
-          left: 50%;
-          transform: translateX(-50%);
-          width: 82px;
-          height: 23px;
-          border-radius: 20px;
-          background: #050505;
-          z-index: 2;
-        }
-
-        .lock-content {
-          position: absolute;
-          top: 22%;
-          width: 100%;
-          text-align: center;
-          color: white;
-          text-shadow: 0 2px 12px rgba(0,0,0,.55);
-        }
-
-        .lock-date {
-          font-size: 14px;
-          font-weight: 500;
-          margin-bottom: 2px;
-        }
-
-        .lock-time {
-          font-size: 66px;
-          line-height: 1.1;
-          font-weight: 300;
-          letter-spacing: -3px;
-        }
-
-        .lock-bottom {
-          position: absolute;
-          bottom: 34px;
+          top: 15px;
           left: 25px;
           right: 25px;
+          z-index: 4;
           display: flex;
           justify-content: space-between;
+          align-items: center;
           color: white;
+          font-family:
+            -apple-system,
+            BlinkMacSystemFont,
+            "SF Pro Text",
+            "SF Pro Display",
+            sans-serif;
+          font-size: 10px;
+          font-weight: 700;
         }
 
-        .lock-shortcut {
-          width: 36px;
-          height: 36px;
-          border-radius: 50%;
+        .status-icons {
           display: flex;
           align-items: center;
-          justify-content: center;
-          background: rgba(30,30,30,.55);
-          border: 1px solid rgba(255,255,255,.35);
-          font-size: 15px;
+          gap: 5px;
         }
 
-        .home-indicator {
-          position: absolute;
-          bottom: 9px;
-          left: 50%;
-          transform: translateX(-50%);
-          width: 90px;
-          height: 4px;
-          border-radius: 10px;
+        .signal {
+          display: flex;
+          align-items: end;
+          gap: 1px;
+          height: 10px;
+        }
+
+        .signal i {
+          display: block;
+          width: 2px;
+          border-radius: 2px;
           background: white;
         }
 
-        .mockup-note {
-          font-size: 10px;
-          color: #c9aaa5;
-          text-align: center;
-          margin-top: 5px;
+        .signal i:nth-child(1) { height: 4px; }
+        .signal i:nth-child(2) { height: 6px; }
+        .signal i:nth-child(3) { height: 8px; }
+        .signal i:nth-child(4) { height: 10px; }
+
+        .wifi {
+          font-size: 15px;
+          line-height: 10px;
+          transform: rotate(90deg);
         }
 
-        .details-column {
-          position: sticky;
-          top: 35px;
-          padding-top: 30px;
+        .battery {
+          position: relative;
+          width: 15px;
+          height: 8px;
+          border: 1px solid white;
+          border-radius: 2px;
+          padding: 1px;
         }
 
-        h1 {
-          font-size: clamp(32px, 4vw, 48px);
-          line-height: 1.12;
-          font-weight: 400;
-          letter-spacing: -1.5px;
-          margin: 0 0 14px;
-        }
-
-        .meta {
-          color: #c9aaa5;
-          font-size: 12px;
-        }
-
-        .price {
-          font-size: 30px;
-          margin: 35px 0;
-          font-weight: 400;
-        }
-
-        .line {
-          height: 1px;
-          background: rgba(255,255,255,.16);
-          margin-bottom: 30px;
-        }
-
-        h3 {
-          font-size: 14px;
-          font-weight: 500;
-          margin-bottom: 12px;
-        }
-
-        .description {
-          font-size: 13px;
-          line-height: 1.9;
-          color: #d5bfba;
-          white-space: pre-wrap;
-        }
-
-        .specifications {
-          margin: 35px 0;
-          border-top: 1px solid rgba(255,255,255,.14);
-        }
-
-        .specifications div {
-          display: flex;
-          justify-content: space-between;
-          padding: 15px 0;
-          border-bottom: 1px solid rgba(255,255,255,.14);
-          gap: 15px;
-        }
-
-        .specifications span {
-          font-size: 9px;
-          letter-spacing: 1.5px;
-          color: #c9aaa5;
-        }
-
-        .specifications strong {
-          font-size: 11px;
-          font-weight: 500;
-          text-align: right;
-        }
-
-        .primary-button {
-          width: 100%;
-          min-height: 54px;
-          background: #f1e6df;
-          color: #351017;
-          border: none;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 12px;
-          font-size: 12px;
-          cursor: pointer;
-          letter-spacing: .5px;
-        }
-
-        .primary-button:disabled, .login-button:disabled {
-          opacity: .6;
-          cursor: wait;
-        }
-
-        .locked-panel {
-          display: flex;
-          align-items: center;
-          gap: 14px;
-          padding: 18px;
-          border: 1px solid rgba(255,255,255,.2);
-          color: #e9d8d3;
-        }
-
-        .locked-panel strong { font-size: 12px; }
-        .locked-panel p {
-          font-size: 11px;
-          color: #c9aaa5;
-          margin: 5px 0 0;
-        }
-
-        .login-panel {
-          margin-top: 25px;
-          padding: 20px;
-          background: rgba(35,8,14,.35);
-          border: 1px solid rgba(255,255,255,.13);
-        }
-
-        .login-title {
-          display: flex;
-          align-items: center;
-          gap: 9px;
-          font-size: 12px;
-        }
-
-        .login-panel p {
-          font-size: 11px;
-          line-height: 1.7;
-          color: #c9aaa5;
-        }
-
-        .login-panel input {
-          width: 100%;
-          height: 43px;
-          background: rgba(0,0,0,.2);
-          border: 1px solid rgba(255,255,255,.2);
-          color: white;
-          padding: 0 12px;
-          outline: none;
-          margin: 8px 0;
-        }
-
-        .login-button {
-          width: 100%;
-          height: 42px;
-          background: transparent;
-          color: #f4e9e5;
-          border: 1px solid rgba(255,255,255,.35);
-          cursor: pointer;
-          font-size: 11px;
-        }
-
-        .message {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          margin-top: 16px;
-          font-size: 11px;
-          color: #ead0c9;
-          line-height: 1.6;
-        }
-
-        .bottom-note {
-          display: flex;
-          gap: 8px;
-          align-items: center;
-          justify-content: center;
-          margin-top: 25px;
-          color: #c9aaa5;
-          font-size: 10px;
-        }
-
-        .footer {
-          min-height: 85px;
-          border-top: 1px solid rgba(255,255,255,.13);
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          color: #c9aaa5;
-          font-size: 9px;
-          letter-spacing: 2px;
-        }
-
-        .spin { animation: spin 1s linear infinite; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-
-        @media (max-width: 800px) {
-          .product-page { padding: 0 20px; }
-          .header { height: 70px; }
-          .brand { font-size: 17px; letter-spacing: 3px; }
-          .edition { display: none; }
-          .product-layout {
-            grid-template-columns: 1fr;
-            gap: 35px;
-            margin: 35px auto 60px;
-          }
-          .details-column {
-            position: static;
-            padding-top: 0;
-          }
-          .main-preview img { max-height: 540px; }
-          .mockup-area { min-height: 450px; }
-          .footer { font-size: 8px; }
-        }
-      `}</style>
-    </main>
-  );
-  }
-
+        .battery::after {
+          content: "";
+          position: absolute;
+          right: -3px;
+          top: 2px;
+          width: 2px;
+          height: 3p
