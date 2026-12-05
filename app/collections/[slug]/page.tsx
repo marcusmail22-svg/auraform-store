@@ -783,16 +783,15 @@ export default function ProductPage() {
         }
 
         .battery::after {
-          content: "";
-          position: absolute;
-          right: -3px;
-          top: 2px;
-          width: 2px;
-          height: 3p
-x;
-          background: white;
-          border-radius: 0 2px 2px 0;
-        }
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: 2px;
+  width: 2px;
+  height: 3px;
+  background: white;
+  border-radius: 0 2px 2px 0;
+}
 
         .battery i {
           display: block;
