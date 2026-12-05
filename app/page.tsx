@@ -294,9 +294,10 @@ export default function HomePage() {
               {heroItems.length > 0 ? (
                 <div className="relative grid grid-cols-2 gap-4 items-center">
                   {heroItems.map((item, index) => (
-                    <div
+                    <Link
                       key={item.id}
-                      className={`relative overflow-hidden rounded-2xl border border-[#C18B93]/30 bg-[#38121A] shadow-2xl ${
+                      href={`/collections/${item.slug}`}
+                      className={`relative block overflow-hidden rounded-2xl border border-[#C18B93]/30 bg-[#38121A] shadow-2xl ${
                         index === 1 ? "mt-12" : "mb-12"
                       }`}
                     >
@@ -304,7 +305,7 @@ export default function HomePage() {
                         <img
                           src={item.preview_url}
                           alt={item.title}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover hover:scale-[1.04] transition duration-700"
                         />
                       </div>
 
@@ -316,7 +317,7 @@ export default function HomePage() {
                           {item.title}
                         </p>
                       </div>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               ) : (
@@ -408,7 +409,11 @@ export default function HomePage() {
                   key={item.id}
                   className="group rounded-2xl bg-[#3A1119] border border-[#A8757D]/30 overflow-hidden flex flex-col hover:border-[#D9B9BE]/70 hover:-translate-y-1 transition duration-300"
                 >
-                  <div className="relative aspect-[4/5] w-full bg-[#2B0D14] overflow-hidden">
+                  {/* CLICKABLE PRODUCT IMAGE */}
+                  <Link
+                    href={`/collections/${item.slug}`}
+                    className="relative block aspect-[4/5] w-full bg-[#2B0D14] overflow-hidden"
+                  >
                     <img
                       src={item.preview_url}
                       alt={item.title}
@@ -418,7 +423,11 @@ export default function HomePage() {
                     <span className="absolute top-4 left-4 text-[9px] uppercase tracking-[0.18em] px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md text-white border border-white/20">
                       {item.resolution || "4K UHD"}
                     </span>
-                  </div>
+
+                    <span className="absolute bottom-4 right-4 rounded-full bg-white text-[#4D1821] px-4 py-2 text-[10px] font-semibold">
+                      View Edition ↗
+                    </span>
+                  </Link>
 
                   <div className="p-5 flex flex-col gap-4 flex-1">
                     <div className="flex items-start justify-between gap-3">
@@ -427,9 +436,13 @@ export default function HomePage() {
                           {item.category || "Edition"}
                         </p>
 
-                        <h3 className="text-base font-medium text-white truncate">
+                        {/* CLICKABLE PRODUCT TITLE */}
+                        <Link
+                          href={`/collections/${item.slug}`}
+                          className="text-base font-medium text-white truncate block hover:text-[#D9B9BE] transition"
+                        >
                           {item.title}
-                        </h3>
+                        </Link>
 
                         <p className="text-[10px] text-[#C9A6AC] mt-2 tracking-wide">
                           {item.resolution || "4K UHD"}
@@ -531,11 +544,4 @@ export default function HomePage() {
           />
 
           <p className="text-[10px] text-[#C9A6AC] tracking-wide text-center">
-            © {new Date().getFullYear()} AURAFORM STUDIO. All visual editions protected.
-          </p>
-        </div>
-      </footer>
-    </div>
-  );
-            }
-                    
+            © {new Date().getFullYear(
