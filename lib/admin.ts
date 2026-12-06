@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 const supabaseUrl = "https://wpkhuelrsthezstptgku.supabase.co";
 const ADMIN_EMAIL = "alieliyev011@gmail.com";
 
-let adminClient: ReturnType<typeof createClient> | null = null;
+let adminClient: ReturnType<typeof createClient<any>> | null = null;
 
 function getAdminClient() {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -15,7 +15,7 @@ function getAdminClient() {
   }
 
   if (!adminClient) {
-    adminClient = createClient(supabaseUrl, serviceKey, {
+    adminClient = createClient<any>(supabaseUrl, serviceKey, {
       auth: {
         autoRefreshToken: false,
         persistSession: false,
