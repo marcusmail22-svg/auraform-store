@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -378,7 +377,8 @@ export default function ProductPage() {
           </p>
         </div>
 
-        <div className="details-column">
+        <div className="details-column"> 
+          TypeScript
           <div className="eyebrow">
             AURAFORM / DIGITAL EDITION
           </div>
@@ -794,4 +794,464 @@ export default function ProductPage() {
 
         .battery {
           position: relative;
-      
+          width: 15px;
+          height: 8px;
+          border: 1px solid white;
+          border-radius: 2px;
+          padding: 1px;
+        }
+
+        .battery::after {
+          content: "";
+          position: absolute;
+          right: -3px;
+          top: 2px;
+          width: 2px;
+          height: 3px;
+          background: white;
+          border-radius: 0 2px 2px 0;
+        }
+
+        .battery i {
+          display: block;
+          width: 80%;
+          height: 100%;
+          background: white;
+          border-radius: 1px;
+        }
+
+        .dynamic-island {
+          position: absolute;
+          top: 10px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 83px;
+          height: 23px;
+          border-radius: 20px;
+          background: #020202;
+          z-index: 5;
+          box-shadow: 0 0 0 1px rgba(255,255,255,.04);
+        }
+
+        .dynamic-island span {
+          position: absolute;
+          right: 9px;
+          top: 7px;
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: #171b28;
+          box-shadow: inset 0 0 2px #405070;
+        }
+
+        .lock-content {
+          position: absolute;
+          top: 21%;
+          width: 100%;
+          text-align: center;
+          color: white;
+          z-index: 3;
+          text-shadow: 0 2px 14px rgba(0,0,0,.55);
+          font-family:
+            -apple-system,
+            BlinkMacSystemFont,
+            "SF Pro Display",
+            "SF Pro Text",
+            sans-serif;
+        }
+
+        .lock-date {
+          font-size: 14px;
+          font-weight: 700;
+          letter-spacing: -.25px;
+          margin-bottom: 0;
+        }
+
+        .lock-time {
+          font-size: 72px;
+          line-height: 1.04;
+          font-weight: 700;
+          letter-spacing: -4px;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .lock-bottom {
+          position: absolute;
+          bottom: 33px;
+          left: 25px;
+          right: 25px;
+          z-index: 4;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        }
+
+        .lock-shortcut {
+          width: 38px;
+          height: 38px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: white;
+          background: rgba(30,30,30,.52);
+          border: 1px solid rgba(255,255,255,.4);
+          backdrop-filter: blur(12px);
+        }
+
+        .home-indicator {
+          position: absolute;
+          bottom: 9px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 90px;
+          height: 4px;
+          border-radius: 10px;
+          background: white;
+          z-index: 5;
+        }
+
+        .side-phone {
+          position: absolute;
+          width: 225px;
+          height: 465px;
+          top: 52px;
+          opacity: .76;
+          filter: blur(.15px) drop-shadow(0 20px 25px rgba(0,0,0,.35));
+          z-index: 1;
+        }
+
+        .side-phone-left {
+          left: 1%;
+          transform: translateX(-13%) rotate(-10deg) scale(.84);
+        }
+
+        .side-phone-right {
+          right: 1%;
+          transform: translateX(13%) rotate(10deg) scale(.84);
+        }
+
+        .side-phone-frame {
+          width: 100%;
+          height: 100%;
+          padding: 6px;
+          border-radius: 42px;
+          background: linear-gradient(
+            135deg,
+            #d0ccc4,
+            #393633 25%,
+            #aaa69e 55%,
+            #34312e 85%,
+            #c4c0b8
+          );
+          border: 1px solid rgba(255,255,255,.35);
+        }
+
+        .side-phone-screen {
+          width: 100%;
+          height: 100%;
+          overflow: hidden;
+          border-radius: 36px;
+          background: #171717;
+          border: 3px solid #080808;
+        }
+
+        .side-phone-screen img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+              }
+        .side-phone-screen img {
+                  width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+
+        .mockup-note {
+          font-size: 10px;
+          color: #c9aaa5;
+          text-align: center;
+          margin-top: 5px;
+        }
+
+        .details-column {
+          position: sticky;
+          top: 35px;
+          padding-top: 30px;
+        }
+
+        h1 {
+          font-size: clamp(32px, 4vw, 48px);
+          line-height: 1.12;
+          font-weight: 400;
+          letter-spacing: -1.5px;
+          margin: 0 0 14px;
+        }
+
+        .meta {
+          color: #c9aaa5;
+          font-size: 12px;
+        }
+
+        .price {
+          font-size: 30px;
+          margin: 35px 0;
+          font-weight: 400;
+        }
+
+        .line {
+          height: 1px;
+          background: rgba(255,255,255,.16);
+          margin-bottom: 30px;
+        }
+
+        h3 {
+          font-size: 14px;
+          font-weight: 500;
+          margin-bottom: 12px;
+        }
+
+        .description {
+          font-size: 13px;
+          line-height: 1.9;
+          color: #d5bfba;
+          white-space: pre-wrap;
+        }
+
+        .specifications {
+          margin: 35px 0;
+          border-top: 1px solid rgba(255,255,255,.14);
+        }
+
+        .specifications div {
+          display: flex;
+          justify-content: space-between;
+          padding: 15px 0;
+          border-bottom: 1px solid rgba(255,255,255,.14);
+          gap: 15px;
+        }
+
+        .specifications span {
+          font-size: 9px;
+          letter-spacing: 1.5px;
+          color: #c9aaa5;
+        }
+
+        .specifications strong {
+          font-size: 11px;
+          font-weight: 500;
+          text-align: right;
+        }
+
+        .primary-button {
+          width: 100%;
+          min-height: 54px;
+          background: #f1e6df;
+          color: #351017;
+          border: none;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          font-size: 12px;
+          cursor: pointer;
+          letter-spacing: .5px;
+        }
+
+        .primary-button:disabled,
+        .login-button:disabled {
+          opacity: .6;
+          cursor: wait;
+        }
+
+        .locked-panel {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 18px;
+          border: 1px solid rgba(255,255,255,.2);
+          color: #e9d8d3;
+        }
+
+        .locked-panel strong {
+          font-size: 12px;
+        }
+
+        .locked-panel p {
+          font-size: 11px;
+          color: #c9aaa5;
+          margin: 5px 0 0;
+        }
+
+        .login-panel {
+          margin-top: 25px;
+          padding: 20px;
+          background: rgba(35,8,14,.35);
+          border: 1px solid rgba(255,255,255,.13);
+        }
+
+        .login-title {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          font-size: 12px;
+        }
+
+        .login-panel p {
+          font-size: 11px;
+          line-height: 1.7;
+          color: #c9aaa5;
+        }
+
+        .login-panel input {
+          width: 100%;
+          height: 43px;
+          background: rgba(0,0,0,.2);
+          border: 1px solid rgba(255,255,255,.2);
+          color: white;
+          padding: 0 12px;
+          outline: none;
+          margin: 8px 0;
+        }
+
+        .login-button {
+          width: 100%;
+          height: 42px;
+          background: transparent;
+          color: #f4e9e5;
+          border: 1px solid rgba(255,255,255,.35);
+          cursor: pointer;
+          font-size: 11px;
+        }
+
+        .message {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin-top: 16px;
+          font-size: 11px;
+          color: #ead0c9;
+          line-height: 1.6;
+        }
+
+        .bottom-note {
+          display: flex;
+          gap: 8px;
+          align-items: center;
+          justify-content: center;
+          margin-top: 25px;
+          color: #c9aaa5;
+          font-size: 10px;
+        }
+
+        .footer {
+          min-height: 85px;
+          border-top: 1px solid rgba(255,255,255,.13);
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          color: #c9aaa5;
+          font-size: 9px;
+          letter-spacing: 2px;
+        }
+
+        .spin {
+          animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+          to {
+            transform: rotate(360deg);
+          }
+        }
+
+        @media (max-width: 800px) {
+          .product-page {
+            padding: 0 20px;
+          }
+
+          .header {
+            height: 70px;
+          }
+
+          .brand {
+            font-size: 17px;
+            letter-spacing: 3px;
+          }
+
+          .edition {
+            display: none;
+          }
+
+          .product-layout {
+            grid-template-columns: 1fr;
+            gap: 35px;
+            margin: 35px auto 60px;
+          }
+
+          .details-column {
+            position: static;
+            padding-top: 0;
+          }
+
+          .main-preview img {
+            max-height: 540px;
+          }
+
+          .mockup-area {
+            min-height: 570px;
+            padding: 20px 0;
+          }
+
+          .device-stage {
+            height: 520px;
+            transform: scale(.92);
+          }
+
+          .phone {
+            width: 245px;
+            height: 505px;
+          }
+
+          .side-phone {
+            width: 205px;
+            height: 425px;
+            top: 48px;
+          }
+
+          .side-phone-left {
+            left: -4%;
+            transform: translateX(-12%) rotate(-10deg) scale(.82);
+          }
+
+          .side-phone-right {
+            right: -4%;
+            transform: translateX(12%) rotate(10deg) scale(.82);
+          }
+
+          .footer {
+            font-size: 8px;
+          }
+        }
+
+        @media (max-width: 390px) {
+          .device-stage {
+            transform: scale(.82);
+            width: 115%;
+            margin-left: -7.5%;
+          }
+
+          .mockup-area {
+            min-height: 510px;
+          }
+
+          .lock-time {
+            font-size: 66px;
+          }
+        }
+      `}</style>
+    </main>
+  );
+      }
