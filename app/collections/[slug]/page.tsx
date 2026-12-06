@@ -378,7 +378,6 @@ export default function ProductPage() {
         </div>
 
         <div className="details-column"> 
-          TypeScript
           <div className="eyebrow">
             AURAFORM / DIGITAL EDITION
           </div>
