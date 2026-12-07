@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -12,12 +13,15 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-  async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
+  async function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     setError("");
+    setSuccess("");
 
     const { error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
@@ -32,6 +36,38 @@ export default function LoginPage() {
     }
 
     router.replace("/");
+  }
+
+  async function handlePasswordReset() {
+    setError("");
+    setSuccess("");
+
+    const cleanEmail = email.trim();
+
+    if (!cleanEmail) {
+      setError("Please enter your email address first.");
+      return;
+    }
+
+    setResetLoading(true);
+
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      cleanEmail,
+      {
+        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      }
+    );
+
+    setResetLoading(false);
+
+    if (error) {
+      setError("Unable to send the recovery email. Please try again.");
+      return;
+    }
+
+    setSuccess(
+      "Password recovery instructions have been sent. Please check your email."
+    );
   }
 
   return (
@@ -77,10 +113,25 @@ export default function LoginPage() {
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 outline-none focus:border-zinc-500"
               placeholder="Your password"
             />
+
+            <div className="text-right mt-2">
+              <button
+                type="button"
+                onClick={handlePasswordReset}
+                disabled={resetLoading}
+                className="text-sm text-zinc-400 hover:text-white disabled:opacity-50"
+              >
+                {resetLoading ? "Sending..." : "Forgot Password?"}
+              </button>
+            </div>
           </div>
 
           {error && (
             <p className="text-sm text-red-400">{error}</p>
+          )}
+
+          {success && (
+            <p className="text-sm text-emerald-400">{success}</p>
           )}
 
           <button
