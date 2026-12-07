@@ -1,38 +1,161 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import Link from "next/link";
 import { supabase, ADMIN_EMAIL } from "@/lib/supabase";
 import {
+  LayoutDashboard,
+  Package,
+  Users,
   Upload,
-  ArrowLeft,
-  CheckCircle2,
-  AlertCircle,
+  Search,
+  RefreshCw,
+  Eye,
+  ShoppingBag,
+  DollarSign,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
   Image as ImageIcon,
   Smartphone,
   Lock,
+  CheckCircle2,
+  AlertCircle,
+  LogOut,
+  Menu,
+  X,
+  TrendingUp,
+  Activity,
+  ArrowUpRight,
+  Clock,
 } from "lucide-react";
-import Link from "next/link";
 
-const CATEGORIES = [
-  "Obsidian",
-  "Architectural",
-  "Atmospheric",
-  "Abstract",
-];
+type Product = {
+  id: string;
+  title: string;
+  description: string | null;
+  price: number;
+  style: string | null;
+  color: string | null;
+  device: string | null;
+  preview_url: string | null;
+  vault_path: string | null;
+  created_at: string;
+  slug: string | null;
+  category: string | null;
+  resolution: string | null;
+  is_free: boolean;
+  lockscreen_preview_url: string | null;
+  mockup_preview_url: string | null;
+};
+
+type AnalyticsActivity = {
+  date: string;
+  visitors: number;
+  pageViews: number;
+  productViews: number;
+  recordedPurchases: number;
+};
+
+type TopProduct = {
+  id: string;
+  title: string;
+  views: number;
+  recordedPurchases: number;
+};
+
+type AnalyticsData = {
+  period: string;
+  tracking: {
+    firstRecordedEvent: string | null;
+    totalRecordedEvents: number;
+  };
+  overview: {
+    uniqueVisitors: number;
+    pageViews: number;
+    productViews: number;
+    recordedPurchases: number;
+    estimatedConversionRate: number;
+  };
+  revenue: number | null;
+  averageOrderValue: number | null;
+  activity: {
+    daily: AnalyticsActivity[];
+    monthly: AnalyticsActivity[];
+    yearly: AnalyticsActivity[];
+  };
+  topProducts: TopProduct[];
+  paymentAnalytics: {
+    available: boolean;
+  };
+  dataNotes: string[];
+};
+
+type UserPurchase = {
+  product_id: string | null;
+  product_title: string;
+  purchased_at: string;
+};
+
+type AdminUser = {
+  id: string;
+  email: string | null;
+  display_name: string | null;
+  created_at: string;
+  last_sign_in_at: string | null;
+  purchase_count: number;
+  purchases: UserPurchase[];
+};
+
+type UploadStatus = {
+  type: "success" | "error";
+  message: string;
+} | null;
+
+const PAGE_SIZE = 50;
+
+const NAVIGATION = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "products", label: "Products", icon: Package },
+  { id: "users", label: "Users", icon: Users },
+  { id: "upload", label: "Upload Product", icon: Upload },
+] as const;
+
+type Section = (typeof NAVIGATION)[number]["id"];
 
 export default function AdminPage() {
+  const [loading, setLoading] = useState(true);
   const [authorized, setAuthorized] = useState(false);
-  const [checking, setChecking] = useState(true);
+  const [activeSection, setActiveSection] = useState<Section>("overview");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const [accessToken, setAccessToken] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+
+  const [analyticsPeriod, setAnalyticsPeriod] = useState("all");
+  const [usersPage, setUsersPage] = useState(1);
+  const [usersTotal, setUsersTotal] = useState(0);
+
+  const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [dashboardError, setDashboardError] = useState("");
+
+  const [productSearch, setProductSearch] = useState("");
+  const [userSearch, setUserSearch] = useState("");
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [price, setPrice] = useState("4.99");
+  const [price, setPrice] = useState("0.99");
   const [category, setCategory] = useState("Obsidian");
   const [resolution, setResolution] = useState("3840x2160 / 4K UHD");
   const [color, setColor] = useState("");
-  const [device, setDevice] = useState("iPhone");
+  const [device, setDevice] = useState("Mobile");
   const [seoTags, setSeoTags] = useState("");
   const [isFree, setIsFree] = useState(false);
 
@@ -41,24 +164,119 @@ export default function AdminPage() {
   const [mockupFile, setMockupFile] = useState<File | null>(null);
   const [vaultFile, setVaultFile] = useState<File | null>(null);
 
-  const [fileKey, setFileKey] = useState(0);
   const [uploading, setUploading] = useState(false);
-  const [status, setStatus] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
+  const [uploadStatus, setUploadStatus] = useState<UploadStatus>(null);
+  
+  const getAuthHeaders = useCallback(() => {
+    return {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    };
+  }, [accessToken]);
 
-  useEffect(() => {
-    const checkAdmin = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+  const loadDashboard = useCallback(async () => {
+    if (!accessToken) return;
 
-      if (session?.user?.email === ADMIN_EMAIL) {
-        setAuthorized(true);
+    setDashboardLoading(true);
+    setDashboardError("");
+
+    try {
+      const [productsResponse, analyticsResponse, usersResponse] =
+        await Promise.all([
+          fetch("/api/admin/products", {
+            headers: getAuthHeaders(),
+          }),
+          fetch(`/api/admin/analytics?period=${analyticsPeriod}`, {
+            headers: getAuthHeaders(),
+          }),
+          fetch(`/api/admin/users?page=${usersPage}`, {
+            headers: getAuthHeaders(),
+          }),
+        ]);
+
+      if (
+        !productsResponse.ok ||
+        !analyticsResponse.ok ||
+        !usersResponse.ok
+      ) {
+        throw new Error("Failed to load dashboard data.");
       }
 
-      setChecking(false);
+      const [productsData, analyticsData, usersData] =
+        await Promise.all([
+          productsResponse.json(),
+          analyticsResponse.json(),
+          usersResponse.json(),
+        ]);
+
+      setProducts(productsData.products ?? []);
+      setAnalytics(analyticsData);
+      setUsers(usersData.users ?? []);
+      setUsersTotal(usersData.total ?? 0);
+    } catch (error) {
+      console.error("Dashboard loading error:", error);
+      setDashboardError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong."
+      );
+    } finally {
+      setDashboardLoading(false);
+    }
+  }, [accessToken, analyticsPeriod, usersPage, getAuthHeaders]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const checkAdmin = async () => {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!mounted) return;
+
+        if (!session?.access_token || !session.user.email) {
+          setAuthorized(false);
+          setLoading(false);
+          return;
+        }
+
+        if (
+          session.user.email.toLowerCase() !==
+          ADMIN_EMAIL.toLowerCase()
+        ) {
+          setAuthorized(false);
+          setLoading(false);
+          return;
+        }
+
+        const response = await fetch("/api/admin/verify", {
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+          },
+        });
+
+        if (!response.ok) {
+          setAuthorized(false);
+          setLoading(false);
+          return;
+        }
+
+        if (!mounted) return;
+
+        setAccessToken(session.access_token);
+        setAdminEmail(session.user.email);
+        setAuthorized(true);
+        setLoading(false);
+      } catch (error) {
+        console.error("Admin authorization error:", error);
+
+        if (mounted) {
+          setAuthorized(false);
+          setLoading(false);
+        }
+      }
     };
 
     checkAdmin();
@@ -66,531 +284,1094 @@ export default function AdminPage() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuthorized(session?.user?.email === ADMIN_EMAIL);
+      if (!mounted) return;
+
+      if (!session?.access_token || !session.user.email) {
+        setAuthorized(false);
+        setAccessToken("");
+        setAdminEmail("");
+        return;
+      }
+
+      if (
+        session.user.email.toLowerCase() !==
+        ADMIN_EMAIL.toLowerCase()
+      ) {
+        setAuthorized(false);
+        setAccessToken("");
+        setAdminEmail("");
+        return;
+      }
+
+      setAccessToken(session.access_token);
+      setAdminEmail(session.user.email);
+      setAuthorized(true);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
-  const generateSlug = (value: string) => {
-    return value
-      .toLowerCase()
-      .trim()
-      .replace(/ə/g, "e")
-      .replace(/ı/g, "i")
-      .replace(/ö/g, "o")
-      .replace(/ü/g, "u")
-      .replace(/ğ/g, "g")
-      .replace(/ş/g, "s")
-      .replace(/ç/g, "c")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
+  useEffect(() => {
+    if (authorized && accessToken) {
+      loadDashboard();
+    }
+  }, [authorized, accessToken, loadDashboard]);
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setAuthorized(false);
+    setAccessToken("");
+    setAdminEmail("");
   };
 
-  const fileExtension = (file: File) => {
-    const extension = file.name.split(".").pop()?.toLowerCase();
-    return extension && /^[a-z0-9]+$/.test(extension)
-      ? extension
-      : "jpg";
+  const formatDate = (value: string | null) => {
+    if (!value) return "—";
+
+    return new Date(value).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
   };
+
+  const formatNumber = (value: number) => {
+    return new Intl.NumberFormat("en-US").format(value ?? 0);
+  };
+
+  const formatCurrency = (value: number | null) => {
+    if (value === null || value === undefined) return "Not available";
+
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+    }).format(value);
+  };
+
+  const filteredProducts = products.filter((product) =>
+    product.title.toLowerCase().includes(productSearch.toLowerCase())
+  );
+
+  const filteredUsers = users.filter((user) =>
+    `${user.email ?? ""} ${user.display_name ?? ""}`
+      .toLowerCase()
+      .includes(userSearch.toLowerCase())
+  );
 
   const handlePublish = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setStatus(null);
+
+    if (!title.trim()) {
+      setUploadStatus({
+        type: "error",
+        message: "Please enter a product title.",
+      });
+      return;
+    }
 
     if (!previewFile || !lockscreenFile || !mockupFile || !vaultFile) {
-      setStatus({
+      setUploadStatus({
         type: "error",
-        message: "Bütün 4 faylı seçməlisən.",
+        message: "Please select all four required files.",
       });
       return;
     }
 
-    if (!title.trim() || !color.trim() || !device.trim() || !resolution.trim()) {
-      setStatus({
+    const parsedPrice = isFree ? 0 : Number(price);
+
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      setUploadStatus({
         type: "error",
-        message: "Başlıq, rəng, cihaz və çözünürlük xanalarını doldur.",
-      });
-      return;
-    }
-
-    const numericPrice = Number(price);
-
-    if (!isFree && (!Number.isFinite(numericPrice) || numericPrice < 0)) {
-      setStatus({
-        type: "error",
-        message: "Qiymət düzgün daxil edilməyib.",
-      });
-      return;
-    }
-
-    const cleanTitle = title.trim();
-    const cleanSlug = generateSlug(cleanTitle);
-    const cleanColor = color.trim();
-    const cleanDevice = device.trim();
-    const cleanResolution = resolution.trim();
-    const tags = seoTags
-      .split(",")
-      .map((tag) => tag.trim())
-      .filter(Boolean);
-
-    if (!cleanSlug) {
-      setStatus({
-        type: "error",
-        message: "Məhsul başlığından düzgün URL yaratmaq mümkün olmadı.",
+        message: "Please enter a valid price.",
       });
       return;
     }
 
     setUploading(true);
-
-    const timestamp = Date.now();
-
-    const previewPath = `${cleanSlug}-preview-${timestamp}.${fileExtension(previewFile)}`;
-    const lockscreenPath = `${cleanSlug}-lockscreen-${timestamp}.${fileExtension(lockscreenFile)}`;
-    const mockupPath = `${cleanSlug}-mockup-${timestamp}.${fileExtension(mockupFile)}`;
-    const vaultPath = `${cleanSlug}-${timestamp}.${fileExtension(vaultFile)}`;
-
-    let previewUploaded = false;
-    let lockscreenUploaded = false;
-    let mockupUploaded = false;
-    let vaultUploaded = false;
+    setUploadStatus(null);
+  };
+     
+    const uploadedPaths: {
+      bucket: string;
+      path: string;
+    }[] = [];
 
     try {
-      // 1. Main preview — public previews bucket
-      const { error: previewError } = await supabase.storage
-        .from("previews")
-        .upload(previewPath, previewFile, { upsert: false });
+      const cleanTitle = title.trim();
+      const slug = cleanTitle
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
 
-      if (previewError) throw previewError;
-      previewUploaded = true;
+      const timestamp = Date.now();
 
-      const { data: previewUrlData } = supabase.storage
-        .from("previews")
-        .getPublicUrl(previewPath);
+      const uploadFile = async (
+        file: File,
+        bucket: string,
+        prefix: string
+      ) => {
+        const extension = file.name.split(".").pop() || "png";
+        const path = `${prefix}-${timestamp}.${extension}`;
 
-      // 2. Lock Screen preview — public previews bucket
-      const { error: lockscreenError } = await supabase.storage
-        .from("previews")
-        .upload(lockscreenPath, lockscreenFile, { upsert: false });
+        const { error } = await supabase.storage
+          .from(bucket)
+          .upload(path, file, {
+            cacheControl: "3600",
+            upsert: false,
+          });
 
-      if (lockscreenError) throw lockscreenError;
-      lockscreenUploaded = true;
+        if (error) throw error;
 
-      const { data: lockscreenUrlData } = supabase.storage
-        .from("previews")
-        .getPublicUrl(lockscreenPath);
+        uploadedPaths.push({ bucket, path });
 
-      // 3. iPhone mockup preview — public previews bucket
-      const { error: mockupError } = await supabase.storage
-        .from("previews")
-        .upload(mockupPath, mockupFile, { upsert: false });
+        const { data } = supabase.storage
+          .from(bucket)
+          .getPublicUrl(path);
 
-      if (mockupError) throw mockupError;
-      mockupUploaded = true;
+        return { path, url: data.publicUrl };
+      };
 
-      const { data: mockupUrlData } = supabase.storage
-        .from("previews")
-        .getPublicUrl(mockupPath);
+      const [preview, lockscreen, mockup, master] =
+        await Promise.all([
+          uploadFile(previewFile, "previews", `${slug}-preview`),
+          uploadFile(lockscreenFile, "previews", `${slug}-lockscreen`),
+          uploadFile(mockupFile, "previews", `${slug}-mockup`),
+          uploadFile(vaultFile, "valut-4K", `${slug}-master`),
+        ]);
 
-      // 4. Original downloadable file — existing private bucket
-      const { error: vaultError } = await supabase.storage
-        .from("valut-4K")
-        .upload(vaultPath, vaultFile, { upsert: false });
-
-      if (vaultError) throw vaultError;
-      vaultUploaded = true;
-
-      // 5. Save product information in Supabase
       const { error: insertError } = await supabase
         .from("collections")
         .insert({
           title: cleanTitle,
-          slug: cleanSlug,
+          slug: `${slug}-${timestamp}`,
           description: description.trim(),
-          price: isFree ? 0 : numericPrice,
+          price: parsedPrice,
           category,
           style: category,
-          color: cleanColor,
-          device: cleanDevice,
-          seo_tags: tags,
-          resolution: cleanResolution,
-          preview_url: previewUrlData.publicUrl,
-          lockscreen_preview_url: lockscreenUrlData.publicUrl,
-          mockup_preview_url: mockupUrlData.publicUrl,
-          vault_path: vaultPath,
+          color: color.trim(),
+          device,
+          seo_tags: seoTags
+            .split(",")
+            .map((tag) => tag.trim())
+            .filter(Boolean),
+          resolution,
           is_free: isFree,
+          preview_url: preview.url,
+          lockscreen_preview_url: lockscreen.url,
+          mockup_preview_url: mockup.url,
+          vault_path: master.path,
         });
 
       if (insertError) throw insertError;
 
-      setStatus({
+      setUploadStatus({
         type: "success",
-        message: "Məhsul uğurla yayımlandı!",
+        message: "Product published successfully.",
       });
 
       setTitle("");
       setDescription("");
-      setPrice("4.99");
+      setPrice("0.99");
       setCategory("Obsidian");
       setResolution("3840x2160 / 4K UHD");
       setColor("");
-      setDevice("iPhone");
+      setDevice("Mobile");
       setSeoTags("");
       setIsFree(false);
-
       setPreviewFile(null);
       setLockscreenFile(null);
       setMockupFile(null);
       setVaultFile(null);
-      setFileKey((current) => current + 1);
-    } catch (error: unknown) {
-      console.error("Publish error:", error);
 
-      // Remove uploaded files if publishing fails.
-      const cleanupTasks: Promise<unknown>[] = [];
+      const fileInputs = document.querySelectorAll<HTMLInputElement>(
+        'input[type="file"]'
+      );
 
-      if (previewUploaded) {
-        cleanupTasks.push(
-          supabase.storage.from("previews").remove([previewPath])
+      fileInputs.forEach((input) => {
+        input.value = "";
+      });
+
+      await loadDashboard();
+    } catch (error) {
+      console.error("Product upload error:", error);
+
+      if (uploadedPaths.length > 0) {
+        await Promise.all(
+          uploadedPaths.map(({ bucket, path }) =>
+            supabase.storage.from(bucket).remove([path])
+          )
         );
       }
 
-      if (lockscreenUploaded) {
-        cleanupTasks.push(
-          supabase.storage.from("previews").remove([lockscreenPath])
-        );
-      }
-
-      if (mockupUploaded) {
-        cleanupTasks.push(
-          supabase.storage.from("previews").remove([mockupPath])
-        );
-      }
-
-      if (vaultUploaded) {
-        cleanupTasks.push(
-          supabase.storage.from("valut-4K").remove([vaultPath])
-        );
-      }
-
-      await Promise.allSettled(cleanupTasks);
-
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Məhsul yayımlanarkən xəta baş verdi.";
-
-      setStatus({
+      setUploadStatus({
         type: "error",
-        message,
+        message:
+          error instanceof Error
+            ? error.message
+            : "Product upload failed.",
       });
     } finally {
       setUploading(false);
     }
   };
 
-  if (checking) {
+  const changeSection = (section: Section) => {
+    setActiveSection(section);
+    setSidebarOpen(false);
+  };
+
+  if (loading) {
     return (
-      <main className="min-h-screen bg-[#4D1821] flex items-center justify-center text-white">
-        Yoxlanılır...
-      </main>
+      <div className="min-h-screen bg-[#09090b] text-white flex items-center justify-center">
+        <div className="flex items-center gap-3 text-zinc-400">
+          <RefreshCw className="h-5 w-5 animate-spin" />
+          <span>Loading admin dashboard...</span>
+        </div>
+      </div>
     );
   }
 
   if (!authorized) {
     return (
-      <main className="min-h-screen bg-[#4D1821] flex flex-col items-center justify-center text-white px-6">
-        <Lock size={32} className="mb-4 opacity-70" />
-        <h1 className="text-2xl font-semibold mb-2">Giriş məhdudlaşdırılıb</h1>
-        <p className="text-white/60 text-sm mb-6">
-          Bu səhifəyə yalnız administrator daxil ola bilər.
-        </p>
-        <Link href="/" className="text-sm underline underline-offset-4">
-          Ana səhifəyə qayıt
-        </Link>
-      </main>
-    );
-  }
-
-  return (
-    <main className="min-h-screen bg-[#4D1821] text-white px-5 py-10">
-      <div className="max-w-3xl mx-auto">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-sm text-white/60 hover:text-white mb-10 transition"
-        >
-          <ArrowLeft size={16} />
-          Ana səhifə
-        </Link>
-
-        <div className="mb-10">
-          <p className="text-xs tracking-[0.3em] uppercase text-white/40 mb-3">
-            AURAFORM / ADMINISTRATION
+      <div className="min-h-screen bg-[#09090b] text-white flex items-center justify-center px-6">
+        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#111114] p-8 text-center">
+          <Lock className="mx-auto mb-5 h-10 w-10 text-rose-400" />
+          <h1 className="text-2xl font-semibold">Access Restricted</h1>
+          <p className="mt-3 text-sm text-zinc-400">
+            You must sign in with an authorized administrator account.
           </p>
-          <h1 className="text-3xl md:text-4xl font-light">
-            Yeni məhsul əlavə et
-          </h1>
-          <p className="text-white/55 text-sm mt-3">
-            Məhsul məlumatlarını və bütün görüntüləri buradan idarə et.
-          </p>
-        </div>
-
-        <form onSubmit={handlePublish} className="space-y-8">
-          <section className="space-y-5">
-            <h2 className="text-lg font-medium border-b border-white/15 pb-3">
-              Məhsul məlumatları
-            </h2>
-
-            <div>
-              <label className="block text-sm text-white/70 mb-2">
-                Məhsulun adı
-              </label>
-              <input
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Obsidian No. 01"
-                className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none focus:border-white/50"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm text-white/70 mb-2">
-                Təsvir
-              </label>
-              <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={4}
-                placeholder="Məhsul haqqında qısa məlumat..."
-                className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none focus:border-white/50 resize-y"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div>
-                <label className="block text-sm text-white/70 mb-2">
-                  Kateqoriya
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full bg-[#351017] border border-white/15 rounded-xl px-4 py-3 outline-none"
-                >
-                  {CATEGORIES.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm text-white/70 mb-2">
-                  Qiymət (USD)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  disabled={isFree}
-                  className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none disabled:opacity-40"
-                />
-              </div>
-            </div>
-
-            <label className="flex items-center gap-3 text-sm text-white/70 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isFree}
-                onChange={(e) => setIsFree(e.target.checked)}
-                className="accent-white"
-              />
-              Bu məhsul pulsuzdur
-            </label>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div>
-                <label className="block text-sm text-white/70 mb-2">
-                  Rəng
-                </label>
-                <input
-                  required
-                  value={color}
-                  onChange={(e) => setColor(e.target.value)}
-                  placeholder="Black / Charcoal"
-                  className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm text-white/70 mb-2">
-                  Cihaz
-                </label>
-                <input
-                  required
-                  value={device}
-                  onChange={(e) => setDevice(e.target.value)}
-                  placeholder="iPhone"
-                  className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm text-white/70 mb-2">
-                Çözünürlük
-              </label>
-              <input
-                required
-                value={resolution}
-                onChange={(e) => setResolution(e.target.value)}
-                placeholder="3840x2160 / 4K UHD"
-                className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm text-white/70 mb-2">
-                SEO açar sözləri
-              </label>
-              <input
-                value={seoTags}
-                onChange={(e) => setSeoTags(e.target.value)}
-                placeholder="dark, minimal, iphone, abstract"
-                className="w-full bg-white/5 border border-white/15 rounded-xl px-4 py-3 outline-none"
-              />
-              <p className="text-xs text-white/35 mt-2">
-                Açar sözləri vergüllə ayır.
-              </p>
-            </div>
-          </section>
-
-          <section className="space-y-5">
-            <h2 className="text-lg font-medium border-b border-white/15 pb-3">
-              Məhsul görüntüləri
-            </h2>
-
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div className="flex items-center gap-3 mb-2">
-                <ImageIcon size={18} className="text-white/70" />
-                <p className="font-medium text-sm">1. Main Preview</p>
-              </div>
-              <p className="text-xs text-white/45 mb-4">
-                Təmiz, çərçivəsiz divar kağızı görüntüsü. Ana səhifədə məhsul kartında görünəcək.
-              </p>
-              <input
-                key={`main-${fileKey}`}
-                required
-                type="file"
-                accept="image/*"
-                onChange={(e) => setPreviewFile(e.target.files?.[0] || null)}
-                className="block w-full text-sm text-white/60 file:mr-4 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2 file:text-black"
-              />
-              {previewFile && (
-                <p className="text-xs text-green-300 mt-2">{previewFile.name}</p>
-              )}
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div className="flex items-center gap-3 mb-2">
-                <Lock size={18} className="text-white/70" />
-                <p className="font-medium text-sm">2. Lock Screen Preview</p>
-              </div>
-              <p className="text-xs text-white/45 mb-4">
-                Saat və tarix görünən telefon kilid ekranı görüntüsü.
-              </p>
-              <input
-                key={`lock-${fileKey}`}
-                required
-                type="file"
-                accept="image/*"
-                onChange={(e) => setLockscreenFile(e.target.files?.[0] || null)}
-                className="block w-full text-sm text-white/60 file:mr-4 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2 file:text-black"
-              />
-              {lockscreenFile && (
-                <p className="text-xs text-green-300 mt-2">{lockscreenFile.name}</p>
-              )}
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div className="flex items-center gap-3 mb-2">
-                <Smartphone size={18} className="text-white/70" />
-                <p className="font-medium text-sm">3. iPhone Mockup Preview</p>
-              </div>
-              <p className="text-xs text-white/45 mb-4">
-                Divar kağızının iPhone cihazı üzərində realistik təqdimatı.
-              </p>
-              <input
-                key={`mockup-${fileKey}`}
-                required
-                type="file"
-                accept="image/*"
-                onChange={(e) => setMockupFile(e.target.files?.[0] || null)}
-                className="block w-full text-sm text-white/60 file:mr-4 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2 file:text-black"
-              />
-              {mockupFile && (
-                <p className="text-xs text-green-300 mt-2">{mockupFile.name}</p>
-              )}
-            </div>
-          </section>
-
-          <section className="space-y-5">
-            <h2 className="text-lg font-medium border-b border-white/15 pb-3">
-              Orijinal fayl
-            </h2>
-
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <div className="flex items-center gap-3 mb-2">
-                <Upload size={18} className="text-white/70" />
-                <p className="font-medium text-sm">4. 4K Master File</p>
-              </div>
-              <p className="text-xs text-white/45 mb-4">
-                Müştərinin satın aldıqdan sonra əldə edəcəyi orijinal yüksək keyfiyyətli fayl.
-              </p>
-              <input
-                key={`vault-${fileKey}`}
-                required
-                type="file"
-                accept="image/*"
-                onChange={(e) => setVaultFile(e.target.files?.[0] || null)}
-                className="block w-full text-sm text-white/60 file:mr-4 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2 file:text-black"
-              />
-              {vaultFile && (
-                <p className="text-xs text-green-300 mt-2">{vaultFile.name}</p>
-              )}
-            </div>
-          </section>
-
-          {status && (
-            <div
-              className={`flex items-start gap-3 rounded-xl p-4 text-sm ${
-                status.type === "success"
-                  ? "bg-green-500/10 text-green-300 border border-green-500/20"
-                  : "bg-red-500/10 text-red-300 border border-red-500/20"
-              }`}
-            >
-              {status.type === "success" ? (
-                <CheckCircle2 size={18} className="shrink-0" />
-              ) : (
-                <AlertCircle size={18} className="shrink-0" />
-              )}
-              <span>{status.message}</span>
-            </div>
-          )}
-
-                    <button
-            type="submit"
-            disabled={uploading}
-            className="w-full rounded-xl bg-white text-[#4D1821] font-medium py-4 hover:bg-white/90 transition disabled:opacity-50 disabled:cursor-not-allowed"
+          <Link
+            href="/login"
+            className="mt-7 inline-flex items-center justify-center rounded-xl bg-white px-6 py-3 text-sm font-semibold text-black transition hover:bg-zinc-200"
           >
-            {uploading ? "Yüklənir və yayımlanır..." : "Məhsulu yayımla"}
-          </button>
-        </form>
+            Go to Sign In
+          </Link>
+        </div>
       </div>
-    </main>
+    );
+          }
+  
+  return (
+    <div className="min-h-screen bg-[#09090b] text-white">
+      <div className="flex min-h-screen">
+        <aside
+          className={`fixed inset-y-0 left-0 z-50 w-72 border-r border-white/10 bg-[#101014] transition-transform duration-300 lg:static lg:translate-x-0 ${
+            sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          <div className="flex h-20 items-center justify-between border-b border-white/10 px-6">
+            <div>
+              <h1 className="text-xl font-bold tracking-[0.2em]">
+                AURAFORM
+              </h1>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.25em] text-zinc-500">
+                Administration
+              </p>
+            </div>
+
+            <button
+              onClick={() => setSidebarOpen(false)}
+              className="rounded-lg p-2 text-zinc-400 hover:bg-white/5 lg:hidden"
+              aria-label="Close menu"
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          <div className="px-4 py-7">
+            <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-600">
+              Workspace
+            </p>
+
+            <nav className="space-y-1">
+              {NAVIGATION.map((item) => {
+                const Icon = item.icon;
+                const active = activeSection === item.id;
+
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => changeSection(item.id)}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${
+                      active
+                        ? "bg-white text-black"
+                        : "text-zinc-400 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <Icon size={18} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="absolute bottom-0 left-0 right-0 border-t border-white/10 p-4">
+            <div className="mb-4 rounded-xl bg-white/[0.03] p-3">
+              <p className="text-xs text-zinc-500">Signed in as</p>
+              <p className="mt-1 truncate text-sm text-zinc-200">
+                {adminEmail}
+              </p>
+            </div>
+
+            <button
+              onClick={handleLogout}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-zinc-400 transition hover:bg-red-500/10 hover:text-red-400"
+            >
+              <LogOut size={18} />
+              Sign Out
+            </button>
+          </div>
+        </aside>
+
+        {sidebarOpen && (
+          <button
+            className="fixed inset-0 z-40 bg-black/70 lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close navigation"
+          />
+        )}
+
+        <main className="min-w-0 flex-1">
+          <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-white/10 bg-[#09090b]/90 px-5 backdrop-blur-xl sm:px-8">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="rounded-lg p-2 text-zinc-400 hover:bg-white/5 lg:hidden"
+                aria-label="Open menu"
+              >
+                <Menu size={21} />
+              </button>
+
+              <div>
+                <p className="text-sm font-semibold">
+                  {NAVIGATION.find((item) => item.id === activeSection)?.label}
+                </p>
+                <p className="mt-1 text-xs text-zinc-500">
+                  AURAFORM Control Center
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={loadDashboard}
+              disabled={dashboardLoading}
+              className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 disabled:opacity-50 sm:px-4 sm:text-sm"
+            >
+              <RefreshCw
+                size={15}
+                className={dashboardLoading ? "animate-spin" : ""}
+              />
+              <span className="hidden sm:inline">Refresh Data</span>
+            </button>
+          </header>
+
+          <div className="p-5 sm:p-8">
+            {dashboardError && (
+              <div className="mb-6 flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+                <AlertCircle size={18} />
+                {dashboardError}
+              </div>
+            )}
+
+            {activeSection === "overview" && (
+              <section className="space-y-8">
+                <div>
+                  <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+                    Performance
+                  </p>
+                  <h2 className="mt-2 text-3xl font-semibold tracking-tight">
+                    Dashboard Overview
+                  </h2>
+                  <p className="mt-2 text-sm text-zinc-500">
+                    Monitor your store activity and performance.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium">Analytics Period</p>
+                    <p className="mt-1 text-xs text-zinc-500">
+                      Select the period for your statistics.
+                    </p>
+                  </div>
+
+                  <select
+                    value={analyticsPeriod}
+                    onChange={(event) =>
+                      setAnalyticsPeriod(event.target.value)
+                    }
+                    className="rounded-xl border border-white/10 bg-[#151519] px-4 py-3 text-sm text-white outline-none focus:border-white/30"
+                  >
+                    <option value="all">All Time</option>
+                    <option value="30">Last 30 Days</option>
+                    <option value="90">Last 90 Days</option>
+                    <option value="365">Last 365 Days</option>
+                  </select>
+                </div>
+                              
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  {[
+                    {
+                      label: "Unique Visitors",
+                      value: analytics?.overview.uniqueVisitors ?? 0,
+                      icon: Users,
+                    },
+                    {
+                      label: "Page Views",
+                      value: analytics?.overview.pageViews ?? 0,
+                      icon: Eye,
+                    },
+                    {
+                      label: "Product Views",
+                      value: analytics?.overview.productViews ?? 0,
+                      icon: Package,
+                    },
+                    {
+                      label: "Recorded Purchases",
+                      value: analytics?.overview.recordedPurchases ?? 0,
+                      icon: ShoppingBag,
+                    },
+                  ].map((stat) => {
+                    const Icon = stat.icon;
+
+                    return (
+                      <div
+                        key={stat.label}
+                        className="rounded-2xl border border-white/10 bg-[#111114] p-5"
+                      >
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm text-zinc-500">
+                            {stat.label}
+                          </p>
+                          <Icon size={18} className="text-zinc-500" />
+                        </div>
+                        <p className="mt-5 text-3xl font-semibold tracking-tight">
+                          {formatNumber(stat.value)}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="rounded-2xl border border-white/10 bg-[#111114] p-5">
+                    <p className="text-sm text-zinc-500">
+                      Estimated Conversion Rate
+                    </p>
+                    <p className="mt-4 text-2xl font-semibold">
+                      {(analytics?.overview.estimatedConversionRate ?? 0).toFixed(2)}%
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-white/10 bg-[#111114] p-5">
+                    <p className="text-sm text-zinc-500">
+                      Revenue
+                    </p>
+                    <p className="mt-4 text-2xl font-semibold">
+                      {formatCurrency(analytics?.revenue ?? null)}
+                    </p>
+                    <p className="mt-2 text-xs text-zinc-600">
+                      Available after payment integration.
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-white/10 bg-[#111114] p-5">
+                    <p className="text-sm text-zinc-500">
+                      Average Order Value
+                    </p>
+                    <p className="mt-4 text-2xl font-semibold">
+                      {formatCurrency(analytics?.averageOrderValue ?? null)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-6 xl:grid-cols-2">
+                  <div className="rounded-2xl border border-white/10 bg-[#111114] p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h3 className="font-semibold">Top Products</h3>
+                        <p className="mt-1 text-xs text-zinc-500">
+                          Products ranked by recorded views.
+                        </p>
+                      </div>
+                      <TrendingUp size={19} className="text-zinc-500" />
+                    </div>
+
+                    <div className="mt-5 space-y-4">
+                      {analytics?.topProducts.length ? (
+                        analytics.topProducts.slice(0, 8).map((product, index) => (
+                          <div
+                            key={product.id}
+                            className="flex items-center justify-between gap-4 border-b border-white/5 pb-3 last:border-0"
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span className="text-xs text-zinc-600">
+                                {String(index + 1).padStart(2, "0")}
+                              </span>
+                              <p className="truncate text-sm">
+                                {product.title}
+                              </p>
+                            </div>
+                            <div className="shrink-0 text-right">
+                              <p className="text-sm font-medium">
+                                {formatNumber(product.views)}
+                              </p>
+                              <p className="text-[10px] text-zinc-600">
+                                Views
+                              </p>
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="py-8 text-center text-sm text-zinc-500">
+                          No product activity recorded yet.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-white/10 bg-[#111114] p-5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold">Tracking Information</h3>
+                        <p className="mt-1 text-xs text-zinc-500">
+                          Analytics collection details.
+                        </p>
+                      </div>
+                      <Activity size={19} className="text-zinc-500" />
+                    </div>
+
+                    <div className="mt-6 space-y-5">
+                      <div>
+                        <p className="text-xs text-zinc-500">
+                          First Recorded Event
+                        </p>
+                        <p className="mt-1 text-sm">
+                          {analytics?.tracking.firstRecordedEvent
+                            ? formatDate(analytics.tracking.firstRecordedEvent)
+                            : "No events recorded"}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs text-zinc-500">
+                          Total Recorded Events
+                        </p>
+                        <p className="mt-1 text-xl font-semibold">
+                          {formatNumber(
+                            analytics?.tracking.totalRecordedEvents ?? 0
+                          )}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs text-zinc-500">
+                          Payment Analytics
+                        </p>
+                        <p className="mt-1 text-sm text-amber-400">
+                          {analytics?.paymentAnalytics.available
+                            ? "Available"
+                            : "Not connected"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {analytics?.dataNotes && analytics.dataNotes.length > 0 && (
+                  <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-5">
+                    <h3 className="text-sm font-semibold text-amber-300">
+                      Analytics Notes
+                    </h3>
+                    <ul className="mt-3 space-y-2">
+                      {analytics.dataNotes.map((note, index) => (
+                        <li
+                          key={index}
+                          className="text-xs leading-5 text-zinc-400"
+                        >
+                          {note}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {activeSection === "products" && (
+              <section className="space-y-6">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+                      Catalog Management
+                    </p>
+                    <h2 className="mt-2 text-3xl font-semibold">
+                      Products
+                    </h2>
+                    <p className="mt-2 text-sm text-zinc-500">
+                      Manage your published digital editions.
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={() => changeSection("upload")}
+                    className="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-zinc-200"
+                  >
+                    <Upload size={16} />
+                    Add Product
+                  </button>
+                </div>
+
+                <div className="relative max-w-md">
+                  <Search
+                    size={17}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"
+                  />
+                  <input
+                    value={productSearch}
+                    onChange={(event) => setProductSearch(event.target.value)}
+                    placeholder="Search products..."
+                    className="w-full rounded-xl border border-white/10 bg-[#111114] py-3 pl-11 pr-4 text-sm outline-none focus:border-white/30"
+                  />
+                </div>
+
+                <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#111114]">
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[750px] text-left text-sm">
+                      <thead className="border-b border-white/10 bg-white/[0.02] text-xs text-zinc-500">
+                        <tr>
+                          <th className="px-5 py-4 font-medium">Product</th>
+                          <th className="px-5 py-4 font-medium">Category</th>
+                          <th className="px-5 py-4 font-medium">Price</th>
+                          <th className="px-5 py-4 font-medium">Upload Date</th>
+                          <th className="px-5 py-4 font-medium">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {filteredProducts.map((product) => (
+                          <tr key={product.id} className="hover:bg-white/[0.02]">
+                            <td className="px-5 py-4">
+                              <div className="flex items-center gap-3">
+                                {product.preview_url ? (
+                                  <img
+                                    src={product.preview_url}
+                                    alt={product.title}
+                                    className="h-11 w-11 rounded-lg object-cover"
+                                  />
+                                ) : (
+                                  <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/5">
+                                    <ImageIcon size={17} />
+                                  </div>
+                                )}
+                                <span className="font-medium">
+                                  {product.title}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-5 py-4 text-zinc-400">
+                              {product.category ?? product.style ?? "—"}
+                            </td>
+                            <td className="px-5 py-4">
+                              {product.is_free
+                                ? "Free"
+                                : formatCurrency(product.price)}
+                            </td>
+                            <td className="px-5 py-4 text-zinc-400">
+                              {formatDate(product.created_at)}
+                            </td>
+                            <td className="px-5 py-4">
+                              <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs text-emerald-400">
+                                Published
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                        {filteredProducts.length === 0 && (
+                          <tr>
+                            <td
+                              colSpan={5}
+                              className="px-5 py-12 text-center text-zinc-500"
+                            >
+                              No products found.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+            )}
+              
+            {activeSection === "users" && (
+              <section className="space-y-6">
+                <div>
+                  <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+                    Customer Management
+                  </p>
+                  <h2 className="mt-2 text-3xl font-semibold">Users</h2>
+                  <p className="mt-2 text-sm text-zinc-500">
+                    View registered accounts and purchase history.
+                  </p>
+                </div>
+
+                <div className="relative max-w-md">
+                  <Search
+                    size={17}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"
+                  />
+                  <input
+                    value={userSearch}
+                    onChange={(event) => setUserSearch(event.target.value)}
+                    placeholder="Search users..."
+                    className="w-full rounded-xl border border-white/10 bg-[#111114] py-3 pl-11 pr-4 text-sm outline-none focus:border-white/30"
+                  />
+                </div>
+
+                <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#111114]">
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[850px] text-left text-sm">
+                      <thead className="border-b border-white/10 bg-white/[0.02] text-xs text-zinc-500">
+                        <tr>
+                          <th className="px-5 py-4 font-medium">Account</th>
+                          <th className="px-5 py-4 font-medium">Registered</th>
+                          <th className="px-5 py-4 font-medium">Last Sign In</th>
+                          <th className="px-5 py-4 font-medium">Purchases</th>
+                          <th className="px-5 py-4 font-medium">Purchase History</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {filteredUsers.map((user) => (
+                          <tr key={user.id} className="align-top hover:bg-white/[0.02]">
+                            <td className="px-5 py-4">
+                              <p className="font-medium">
+                                {user.display_name || "Unnamed User"}
+                              </p>
+                              <p className="mt-1 text-xs text-zinc-500">
+                                {user.email || "No email"}
+                              </p>
+                            </td>
+                            <td className="px-5 py-4 text-zinc-400">
+                              {formatDate(user.created_at)}
+                            </td>
+                            <td className="px-5 py-4 text-zinc-400">
+                              {formatDate(user.last_sign_in_at)}
+                            </td>
+                            <td className="px-5 py-4">
+                              <span className="rounded-lg bg-white/5 px-3 py-1">
+                                {user.purchase_count}
+                              </span>
+                            </td>
+                            <td className="px-5 py-4">
+                              {user.purchases.length > 0 ? (
+                                <div className="space-y-2">
+                                  {user.purchases.map((purchase, index) => (
+                                    <div key={`${purchase.product_id}-${index}`}>
+                                      <p className="text-xs text-zinc-200">
+                                        {purchase.product_title}
+                                      </p>
+                                      <p className="mt-1 text-[10px] text-zinc-500">
+                                        {formatDate(purchase.purchased_at)}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-xs text-zinc-600">
+                                  No purchases
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                        {filteredUsers.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="px-5 py-12 text-center text-zinc-500">
+                              No users found.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-white/10 px-5 py-4">
+                    <p className="text-xs text-zinc-500">
+                      {usersTotal} registered accounts
+                    </p>
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => setUsersPage((page) => Math.max(1, page - 1))}
+                        disabled={usersPage <= 1}
+                        className="rounded-lg border border-white/10 p-2 text-zinc-300 disabled:opacity-30"
+                        aria-label="Previous page"
+                      >
+                        <ChevronLeft size={17} />
+                      </button>
+                      <span className="text-xs text-zinc-400">
+                        Page {usersPage} of {Math.max(1, Math.ceil(usersTotal / PAGE_SIZE))}
+                      </span>
+                      <button
+                        onClick={() =>
+                          setUsersPage((page) =>
+                            page < Math.ceil(usersTotal / PAGE_SIZE) ? page + 1 : page
+                          )
+                        }
+                        disabled={usersPage >= Math.ceil(usersTotal / PAGE_SIZE)}
+                        className="rounded-lg border border-white/10 p-2 text-zinc-300 disabled:opacity-30"
+                        aria-label="Next page"
+                      >
+                        <ChevronRight size={17} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {activeSection === "upload" && (
+              <section className="max-w-4xl space-y-7">
+                <div>
+                  <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+                    Catalog Management
+                  </p>
+                  <h2 className="mt-2 text-3xl font-semibold">
+                    Upload Product
+                  </h2>
+                  <p className="mt-2 text-sm text-zinc-500">
+                    Create and publish a new digital edition.
+                  </p>
+                </div>
+
+                {uploadStatus && (
+                  <div
+                    className={`flex items-center gap-3 rounded-xl border p-4 text-sm ${
+                      uploadStatus.type === "success"
+                        ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
+                        : "border-red-500/20 bg-red-500/10 text-red-300"
+                    }`}
+                  >
+                    {uploadStatus.type === "success" ? (
+                      <CheckCircle2 size={19} />
+                    ) : (
+                      <AlertCircle size={19} />
+                    )}
+                    {uploadStatus.message}
+                  </div>
+                )}
+
+                <form onSubmit={handlePublish} className="space-y-6">
+                  <div className="rounded-2xl border border-white/10 bg-[#111114] p-5 sm:p-7">
+                    <h3 className="font-semibold">Product Information</h3>
+                    <div className="mt-6 grid gap-5 sm:grid-cols-2">
+                      <label className="space-y-2 sm:col-span-2">
+                        <span className="text-xs text-zinc-400">Product Title</span>
+                        <input
+                          value={title}
+                          onChange={(event) => setTitle(event.target.value)}
+                          required
+                          placeholder="Enter product title"
+                          className="w-full rounded-xl border border-white/10 bg-[#09090b] px-4 py-3 text-sm outline-none focus:border-white/30"
+                        />
+                      </label>
+
+                      <label className="space-y-2 sm:col-span-2">
+                        <span className="text-xs text-zinc-400">Description</span>
+                        <textarea
+                          value={description}
+                          onChange={(event) => setDescription(event.target.value)}
+                          rows={3}
+                          placeholder="Describe this edition..."
+                          className="w-full resize-y rounded-xl border border-white/10 bg-[#09090b] px-4 py-3 text-sm outline-none focus:border-white/30"
+                        />
+                      </label>
+
+                      <label className="space-y-2">
+                        <span className="text-xs text-zinc-400">Price (USD)</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={price}
+                          onChange={(event) => setPrice(event.target.value)}
+                          disabled={isFree}
+                          className="w-full rounded-xl border border-white/10 bg-[#09090b] px-4 py-3 text-sm outline-none focus:border-white/30 disabled:opacity-40"
+                        />
+                      </label>
+
+                      <label className="flex items-center gap-3 self-end rounded-xl border border-white/10 bg-[#09090b] px-4 py-3">
+                        <input
+                          type="checkbox"
+                          checked={isFree}
+                          onChange={(event) => setIsFree(event.target.checked)}
+                          className="h-4 w-4 accent-white"
+                        />
+                        <span className="text-sm text-zinc-300">Free Product</span>
+                      </label>
+
+                      <label className="space-y-2">
+                        <span className="text-xs text-zinc-400">Category</span>
+                        <select
+                          value={category}
+                          onChange={(event) => setCategory(event.target.value)}
+                          className="w-full rounded-xl border border-white/10 bg-[#09090b] px-4 py-3 text-sm outline-none"
+                        >
+                          <option>Obsidian</option>
+                          <option>Architectural</option>
+                          <option>Atmospheric</option>
+                          <option>Abstract</option>
+                        </select>
+                      </label>
+
+                      <label className="space-y-2">
+                        <span className="text-xs text-zinc-400">Resolution</span>
+                        <input
+                          value={resolution}
+                          onChange={(event) => setResolution(event.target.value)}
+                          className="w-full rounded-xl border border-white/10 bg-[#09090b] px-4 py-3 text-sm outline-none"
+                        />
+                      </label>
+
+                      <label className="space-y-2">
+                        <span className="text-xs text-zinc-400">Color Palette</span>
+                        <input
+                          value={color}
+                          onChange={(event) => setColor(event.target.value)}
+                          placeholder="Black, Purple"
+                          className="w-full rounded-xl border border-white/10 bg-[#09090b] px-4 py-3 text-sm outline-none"
+                        />
+                      </label>
+
+                      <label className="space-y-2">
+                        <span className="text-xs text-zinc-400">Device</span>
+                        <select
+                          value={device}
+                          onChange={(event) => setDevice(event.target.value)}
+                          className="w-full rounded-xl border border-white/10 bg-[#09090b] px-4 py-3 text-sm outline-none"
+                        >
+                          <option>Mobile</option>
+                          <option>Desktop</option>
+                          <option>Both</option>
+                        </select>
+                      </label>
+
+                      <label className="space-y-2 sm:col-span-2">
+                        <span className="text-xs text-zinc-400">SEO Keywords</span>
+                        <input
+                          value={seoTags}
+                          onChange={(event) => setSeoTags(event.target.value)}
+                          placeholder="4K, Obsidian, Minimal"
+                          className="w-full rounded-xl border border-white/10 bg-[#09090b] px-4 py-3 text-sm outline-none focus:border-white/30"
+                        />
+                        <span className="text-[11px] text-zinc-600">
+                          Separate keywords with commas.
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-white/10 bg-[#111114] p-5 sm:p-7">
+                    <h3 className="font-semibold">Product Assets</h3>
+                    <p className="mt-2 text-xs text-zinc-500">
+                      Upload all four files to publish this edition.
+                    </p>
+
+                    <div className="mt-6 grid gap-5 sm:grid-cols-2">
+                      {[
+                        {
+                          label: "Main Preview",
+                          description: "Public product preview image.",
+                          icon: ImageIcon,
+                          file: previewFile,
+                          setter: setPreviewFile,
+                        },
+                        {
+                          label: "iPhone Lock Screen",
+                          description: "Preview with lock screen layout.",
+                          icon: Lock,
+                          file: lockscreenFile,
+                          setter: setLockscreenFile,
+                        },
+                        {
+                          label: "iPhone Mockup",
+                          description: "Preview inside an iPhone device.",
+                          icon: Smartphone,
+                          file: mockupFile,
+                          setter: setMockupFile,
+                        },
+                        {
+                          label: "4K Master File",
+                          description: "Original downloadable wallpaper.",
+                          icon: Package,
+                          file: vaultFile,
+                          setter: setVaultFile,
+                        },
+                      ].map((asset) => {
+                        const Icon = asset.icon;
+
+                        return (
+                          <label
+                            key={asset.label}
+                            className="cursor-pointer rounded-xl border border-dashed border-white/15 bg-[#09090b] p-5 transition hover:border-white/40"
+                          >
+                            <div className="flex items-center gap-3">
+                              <Icon size={20} className="text-zinc-400" />
+                              <div>
+                                <p className="text-sm font-medium">
+                                  {asset.label}
+                                </p>
+                                <p className="mt-1 text-[11px] text-zinc-500">
+                                  {asset.description}
+                                </p>
+                              </div>
+                            </div>
+
+                            <p className="mt-5 truncate text-xs text-zinc-400">
+                              {asset.file?.name || "Choose a file"}
+                            </p>
+
+                            <input
+                              type="file"
+                              accept="image/*"
+                              required
+                              onChange={(event) =>
+                                asset.setter(event.target.files?.[0] ?? null)
+                              }
+                              className="mt-4 block w-full text-xs text-zinc-500 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-black"
+                            />
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={uploading}
+                    className="flex w-full items-center justify-center gap-3 rounded-xl bg-white px-6 py-4 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {uploading ? (
+                      <>
+                        <RefreshCw size={17} className="animate-spin" />
+                        Publishing Product...
+                      </>
+                    ) : (
+                      <>
+                        <Upload size={17} />
+                        Publish Product
+                      </>
+                    )}
+                  </button>
+                </form>
+              </section>
+            )}
+          </div>
+        </main>
+      </div>
+    </div>
   );
 }
+                                
