@@ -13,10 +13,12 @@ export async function GET(request: Request) {
     }
 
     const url = new URL(request.url);
+
     const page = Math.max(
       1,
       Number.parseInt(url.searchParams.get("page") || "1", 10) || 1
     );
+
     const perPage = 50;
 
     const { data: authData, error: authError } =
@@ -38,15 +40,18 @@ export async function GET(request: Request) {
 
     let purchases: {
       user_id: string;
-      collection_id: string;
+      collection_id: string | null;
       user_email: string | null;
+      product_title: string | null;
       created_at: string;
     }[] = [];
 
     if (userIds.length > 0) {
       const { data, error } = await result.supabase
         .from("purchases")
-        .select("user_id, collection_id, user_email, created_at")
+        .select(
+          "user_id, collection_id, user_email, product_title, created_at"
+        )
         .in("user_id", userIds)
         .order("created_at", { ascending: false });
 
@@ -63,7 +68,11 @@ export async function GET(request: Request) {
     }
 
     const productIds = [
-      ...new Set(purchases.map((purchase) => purchase.collection_id)),
+      ...new Set(
+        purchases
+          .map((purchase) => purchase.collection_id)
+          .filter((id): id is string => Boolean(id))
+      ),
     ];
 
     let products: { id: string; title: string }[] = [];
@@ -96,7 +105,11 @@ export async function GET(request: Request) {
         .map((purchase) => ({
           product_id: purchase.collection_id,
           product_title:
-            productMap.get(purchase.collection_id) ?? "Deleted product",
+            purchase.product_title ??
+            (purchase.collection_id
+              ? productMap.get(purchase.collection_id)
+              : null) ??
+            "Deleted product",
           purchased_at: purchase.created_at,
         }));
 
@@ -132,4 +145,4 @@ export async function GET(request: Request) {
       { status: 500 }
     );
   }
-          }
+            }
