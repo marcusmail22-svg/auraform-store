@@ -7,46 +7,62 @@ import { supabase } from "@/lib/supabase";
 
 export default function AuthCallbackPage() {
   const router = useRouter();
-  const [message, setMessage] = useState("Verifying your email address...");
+  const [message, setMessage] = useState("Verifying your account...");
 
   useEffect(() => {
     let active = true;
 
-    async function verifySession() {
-      const { data, error } = await supabase.auth.getSession();
+    async function handleCallback() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get("code");
+      const next = params.get("next");
 
-      if (!active) return;
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
 
-      if (error) {
-        setMessage("Verification failed. Please try signing in again.");
-        return;
-      }
+        if (!active) return;
 
-      if (data.session) {
+        if (error) {
+          setMessage(
+            "Verification failed. Please request a new link and try again."
+          );
+          return;
+        }
+
+        if (next === "/reset-password") {
+          setMessage("Verification successful. Redirecting...");
+          router.replace("/reset-password");
+          return;
+        }
+
         setMessage("Verification successful. Redirecting...");
         router.replace("/");
         return;
       }
 
-      setMessage(
-        "Your verification link may have expired. Please try signing in again."
-      );
+      const { data, error } = await supabase.auth.getSession();
+
+      if (!active) return;
+
+      if (error || !data.session) {
+        setMessage(
+          "This link may have expired. Please request a new link."
+        );
+        return;
+      }
+
+      if (next === "/reset-password") {
+        router.replace("/reset-password");
+        return;
+      }
+
+      router.replace("/");
     }
 
-    verifySession();
-
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        if (session && active) {
-          setMessage("Verification successful. Redirecting...");
-          router.replace("/");
-        }
-      }
-    );
+    handleCallback();
 
     return () => {
       active = false;
-      listener.subscription.unsubscribe();
     };
   }, [router]);
 
