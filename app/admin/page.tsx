@@ -29,6 +29,7 @@ import {
   Activity,
   ArrowUpRight,
   Clock,
+  Lock,
 } from "lucide-react";
 
 
