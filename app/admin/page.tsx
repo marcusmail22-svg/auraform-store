@@ -30,6 +30,7 @@ import {
   ArrowUpRight,
   Clock,
   Lock,
+  Trash2,
 } from "lucide-react";
 
 
@@ -335,6 +336,7 @@ export default function AdminPage() {
   const [usersTotal, setUsersTotal] = useState(0);
 
   const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
   const [dashboardError, setDashboardError] = useState("");
 
   const [productSearch, setProductSearch] = useState("");
@@ -572,6 +574,41 @@ export default function AdminPage() {
     setAccessToken("");
     setAdminEmail("");
   };
+  const handleDeleteProduct = async (product: Product) => {
+  const confirmed = window.confirm(
+    `Are you sure you want to delete "${product.title}"? This action cannot be undone.`
+  );
+
+  if (!confirmed) return;
+
+  setDeletingProductId(product.id);
+  setDashboardError("");
+
+  try {
+    const response = await fetch(`/api/admin/products/${product.id}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Failed to delete product.");
+    }
+
+    setProducts((current) =>
+      current.filter((item) => item.id !== product.id)
+    );
+
+    await loadDashboard();
+  } catch (error) {
+    setDashboardError(
+      error instanceof Error ? error.message : "Product deletion failed."
+    );
+  } finally {
+    setDeletingProductId(null);
+  }
+};
 
   const formatDate = (value: string | null) => {
     if (!value) return "—";
@@ -1154,6 +1191,7 @@ export default function AdminPage() {
                           <th className="px-5 py-4 font-medium">Price</th>
                           <th className="px-5 py-4 font-medium">Upload Date</th>
                           <th className="px-5 py-4 font-medium">Status</th>
+                          <th className="px-5 py-4 font-medium">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
@@ -1193,12 +1231,22 @@ export default function AdminPage() {
                                 Published
                               </span>
                             </td>
+                            <td className="px-5 py-4">
+  <button
+    onClick={() => handleDeleteProduct(product)}
+    disabled={deletingProductId === product.id}
+    className="inline-flex items-center gap-2 rounded-lg border border-red-500/20 px-3 py-2 text-xs text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
+  >
+    <Trash2 size={14} />
+    {deletingProductId === product.id ? "Deleting..." : "Delete"}
+  </button>
+</td>
                           </tr>
                         ))}
                         {filteredProducts.length === 0 && (
                           <tr>
                             <td
-                              colSpan={5}
+                              colSpan={6}
                               className="px-5 py-12 text-center text-zinc-500"
                             >
                               No products found.
